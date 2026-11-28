@@ -63,7 +63,10 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           if (body && proteinLines.length !== body.lines?.length) throw new InventoryError('Guarda proteínas y vegetales por separado.',400);
           if (body && !['request-delivered','amend-quantity'].includes(body.action)) throw new InventoryError('Usa Pedido a CEDIS para capturar proteínas.',409);
           const day=today(new Date());
-          const state=body ? await proteinStore.save({...body,revision:body.proteinRevision},user,day) : await proteinStore.load();
+          const test=req.query?.test==='1';
+          if(test && user.name!=='MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
+          const store=test?require('../lib/protein-orders-sheets').createStore(undefined,{test:true}):proteinStore;
+          const state=body ? await store.save({...body,revision:body.proteinRevision},user,day) : await store.load();
           const catalog=require('../js/regular-orders-data').suppliers.MERPOL.map(([name],index)=>({id:'MERPOL:'+index,name,label:index?'POLLO CRUJIENTE':'POLLO ROSTIZADO',unit:'pollos',place:'Rastro',branch:'Proteínas'}));
           const start=new Date(day+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
           return res.status(200).json({day,weekStart:start.toISOString().slice(0,10),catalog,orderCatalog:catalog,orders:state.orders,adjustments:state.adjustments.map(row=>({...row,id:row.product,unit:'pollos'})),counts:[],cedis:{},receivedPending:{},counted:{},branch:[],revision:0});

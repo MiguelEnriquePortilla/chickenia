@@ -1,14 +1,15 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
 const sheets=require('./google-sheets').bind(null,'1YdwszFfzWVH5N_Tp6g4jkBc-y4pguoJfOzPfz0AVFQo');
-const SHEET=2603;
 const PREFIX='protein_order_v1';
 const ids=new Set(['MERPOL:0','MERPOL:1']);
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const lock=value=>createHash('sha256').update(value).digest('hex');
-function createStore(call=sheets){
+function createStore(call=sheets,{test=false}={}){
+ const sheet=test?2602:2603;
+ const tab=test?'Pruebas':"'Pedidos Prote\u00ednas'";
  async function load(){
-  const result=await call('/values/'+encodeURIComponent("'Pedidos Prote\u00ednas'!A2:F"));
+  const result=await call('/values/'+encodeURIComponent(tab+'!A2:F'));
   const events=(result.values||[]).filter(row=>row[0]===PREFIX&&row[5]).map(row=>JSON.parse(row[5]));
   const byId=new Map(),adjustments=[];
   for(const event of events){
@@ -38,11 +39,11 @@ function createStore(call=sheets){
    versionLock='version_'+lock(order.id+'_'+order.revision);
    event={kind:'amend',requestId:input.requestId,orderId:order.id,product:line.id,before:order.actual[line.id],after:line.qty,date:order.date,at:new Date().toISOString(),actor:user.name,note:input.note.trim(),revision:order.revision+1};
   }else fail('Operación no válida.');
-  const range={sheetId:SHEET,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:1};
+  const range={sheetId:sheet,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:1};
   const names=['request_'+lock(input.requestId),...(versionLock?[versionLock]:[])];
-  const requests=names.map(name=>({addNamedRange:{namedRange:{name:'chickenia_protein_'+name,range}}}));
+  const requests=names.map(name=>({addNamedRange:{namedRange:{name:(test?'chickenia_test_protein_':'chickenia_protein_')+name,range}}}));
   const values=[PREFIX,day,event.kind,user.name,new Date().toISOString(),JSON.stringify(event)].map(value=>({userEnteredValue:{stringValue:value}}));
-  requests.push({appendCells:{sheetId:SHEET,rows:[{values}],fields:'userEnteredValue'}});
+  requests.push({appendCells:{sheetId:sheet,rows:[{values}],fields:'userEnteredValue'}});
   try{await call(':batchUpdate',{requests});}catch(error){
    if(error.http===400){const latest=await load();if(latest.events.some(row=>row.requestId===input.requestId))return latest;fail('El pedido cambió. Recarga y revisa.',409);}
    throw error;

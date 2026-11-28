@@ -38,3 +38,9 @@ test('API routes protein orders and amendments to Sheets without passing command
   assert.equal(stored.length,2);
  }finally{auth.authenticate=originalAuth;auth.settings=originalSettings;cedis.run=originalRun;}
 });
+test('test records use the isolated test tab',async()=>{
+ let batch;const store=createStore(async(path,body)=>{if(body){batch=body;return {}; }return {values:[]};},{test:true});
+ await store.save({action:'request-delivered',requestId:'ad1b9e4c-9fda-4a92-ac7a-9698488dc882',lines:[{id:'MERPOL:1',qty:1}]},{name:'MIGUEL'},'2026-11-28');
+ assert.equal(batch.requests.find(x=>x.appendCells).appendCells.sheetId,2602);
+ assert.match(batch.requests[0].addNamedRange.namedRange.name,/^chickenia_test_protein_/);
+});
