@@ -13,3 +13,5 @@
 
 .cedis-page .cedis-order-form { max-width: 38rem; gap: .25rem; }
 .cedis-order-form > button { margin-top: .75rem; min-height: 44px; }
+
+.cedis-list-link { display:block; padding:1.1rem; margin:1rem 0; border:1px solid #d3d9e5; border-radius:12px; background:#fff; color:#17213e; font-weight:700; text-decoration:none; }

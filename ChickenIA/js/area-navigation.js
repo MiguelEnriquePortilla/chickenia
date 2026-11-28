@@ -51,6 +51,7 @@
     container.classList.add('area-shell');
     const aside=document.createElement('aside');aside.className='area-sidebar';aside.setAttribute('aria-label','Navegación principal');
     const inventoryLinks=[
+      ['/rastro.html?view=rastro','Pedido de prote\u00ednas'],
       ['/rastro.html?view=capture','Registrar llegada a Sucursal'],
       ['/proteinas.html','Ver existencias'],
       ['/cedis.html','Contar mercancía en CEDIS'],

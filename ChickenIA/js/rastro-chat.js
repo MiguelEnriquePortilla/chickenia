@@ -297,6 +297,11 @@ function render(){
     shortcuts.replaceChildren(...(actions?[...actions.children]:[]));
     $('chat-shortcut-group').hidden=!shortcuts.children.length;
   }
+  if(section==='Inicio'&&!draft){
+    const lists=el('a','Listas de pedidos','chat-review chat-report-link');
+    lists.href='/pedidos.html';
+    host.append(lists);
+  }
   if(chat().report)host.append(reportCard(chat().report));
   if(draft){
     const card=el('section',null,'chat-review');
@@ -436,7 +441,11 @@ async function save(){
   const signature=JSON.stringify(body);
   if(retry?.signature!==signature)retry={signature,id:crypto.randomUUID()};
   try{
-    model=await inventory('cedis',{...body,revision:model.revision,requestId:retry.id});
+    const previous=model;
+    const result=await inventory('cedis',{...body,revision:model.revision,requestId:retry.id});
+    model=body.lines.some(line=>line.id.startsWith('MERPOL:'))
+      ? {...previous,orders:[...result.orders,...previous.orders.filter(order=>!result.orders.some(item=>item.id===order.id))]}
+      : result;
     if(action==='count'){
       say('Conteo guardado en CEDIS · Almacén · '+model.day+' · '+user.name+'.\n'+body.lines.map(({id,qty})=>product(id).name+': '+amount(id,qty)).join('\n'));
       draft=null;retry=null;clarification='';

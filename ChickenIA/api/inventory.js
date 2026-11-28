@@ -3,7 +3,7 @@ const { production } = require('../lib/inventory-store');
 const auth = require('../lib/inventory-auth');
 const { roles, OPENING_TASKS, today, InventoryError } = require('../lib/inventory-domain');
 
-function createHandler(getRepository = production, queryOverride) {
+function createHandler(getRepository = production, queryOverride, proteinStore = require('../lib/protein-orders-sheets').createStore()) {
   let migrated;
   return async (req, res) => {
     if(String(req.query?.action||'').startsWith('paper-'))return require('../lib/production-paper-handler')(req,res,queryOverride);
@@ -54,10 +54,22 @@ function createHandler(getRepository = production, queryOverride) {
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
         return res.status(200).json(await require('../lib/cedis-inventory').history(query,req.query.range));
       }
-      if (action === 'cedis') {
+      if (action === 'cedis-proteins' || action === 'cedis') {
         if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);
+        const body = req.method === 'POST' ? req.body : null;
+        const proteinIds = new Set(['MERPOL:0','MERPOL:1']);
+        const proteinLines = body?.lines?.filter(line => proteinIds.has(line.id)) || [];
+        if (action === 'cedis-proteins' || (proteinLines.length && ['request','request-delivered','dispatch','correct','amend-quantity'].includes(body.action))) {
+          if (body && proteinLines.length !== body.lines?.length) throw new InventoryError('Guarda proteínas y vegetales por separado.',400);
+          if (body && !['request-delivered','amend-quantity'].includes(body.action)) throw new InventoryError('Usa Pedido a CEDIS para capturar proteínas.',409);
+          const day=today(new Date());
+          const state=body ? await proteinStore.save({...body,revision:body.proteinRevision},user,day) : await proteinStore.load();
+          const catalog=require('../js/regular-orders-data').suppliers.MERPOL.map(([name],index)=>({id:'MERPOL:'+index,name,label:index?'POLLO CRUJIENTE':'POLLO ROSTIZADO',unit:'pollos',place:'Rastro',branch:'Proteínas'}));
+          const start=new Date(day+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+          return res.status(200).json({day,weekStart:start.toISOString().slice(0,10),catalog,orderCatalog:catalog,orders:state.orders,adjustments:state.adjustments.map(row=>({...row,id:row.product,unit:'pollos'})),counts:[],cedis:{},receivedPending:{},counted:{},branch:[],revision:0});
+        }
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
-        return res.status(200).json(await require('../lib/cedis-inventory').run(query,user,req.method==='POST'?req.body:null));
+        return res.status(200).json(await require('../lib/cedis-inventory').run(query,user,body));
       }
       const repo = getRepository();
       if (!migrated) migrated = repo.migrate().catch(e => { migrated = null; throw e; });

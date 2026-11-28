@@ -142,6 +142,11 @@
     const heading = {capture:'Registrar llegada a Sucursal',rastro:'Pedido a Rastro',history:'Historial de pedidos'}[view] || 'Pedido de hoy · Almacén';
     page.querySelector('h1').textContent=heading;
     document.title=heading+' · Chicken ChicanIA';
+    if(proteinOrder){
+      const lists=el('a','Listas de pedidos');
+      lists.href='/pedidos.html';lists.className='cedis-list-link';
+      page.querySelector('h1').after(lists);
+    }
     if(capture){
       const back=el('a','Volver al chat');
       back.href='/chat-rastro.html?apartado=rastro';
@@ -154,7 +159,7 @@
   if(mode==='branch') page.querySelector('h1').textContent='Existencias';
   let model, dirty = false, busy = false, place = 'Rastro', retry = null;
   const report = error => {status.textContent = error.message;};
-  const reload = async () => {model = await api('cedis');render();};
+  const reload = async () => {model = await api(proteinOrder?'cedis-proteins':'cedis');render();};
   const changed = () => {dirty = true;};
   function arrivalChanged(hasQuantities){
     dirty = hasQuantities;
@@ -167,7 +172,7 @@
     const payload = JSON.stringify(body);
     try {
       if(retry?.payload !== payload) retry = {payload,id:crypto.randomUUID()};
-      model = await api('cedis',{...body,revision:model.revision,requestId:retry.id});
+      model = await api(body.lines?.some(line=>line.id.startsWith('MERPOL:'))&&['request-delivered','amend-quantity'].includes(body.action)?'cedis-proteins':'cedis',{...body,revision:model.revision,proteinRevision:model.orders.find(order=>order.id===body.orderId)?.revision,requestId:retry.id});
       retry = null;dirty = false;render();
       if(capturePage){
         const quantities=body.lines.map(({id,qty})=>{
@@ -288,11 +293,27 @@
     } else if(orderCapture){
       const items = warehouse ? model.branch.filter(item=>item.branch==='Vegetales')
         : model.orderCatalog.filter(item=>item.unit==='pollos');
-      const form = lineForm(items,{label:'Guardar pedido',arrival:true,afterCountOption:proteinOrder,foldVegetables:false,changed:arrivalChanged,
+      const form = lineForm(items,{label:'Guardar pedido',arrival:true,afterCountOption:false,foldVegetables:false,changed:arrivalChanged,
         onEmpty:()=>{status.textContent=warehouse ? 'Escribe la cantidad en kilos de al menos un producto.' : 'Escribe la cantidad de pollos que llegó.';},
         save:(lines,distribution,note,afterCount)=>save({action:'request-delivered',lines,...(afterCount?{afterCount}:{})})});
       form.className='cedis-order-form';
-      host.append(el('p',warehouse ? 'Anota los kilos recibidos hoy en Sucursal.' : 'Anota los pollos recibidos hoy en Sucursal.'),form);
+      host.append(el('p',warehouse ? 'Anota los kilos recibidos hoy en Sucursal.' : 'Anota el pedido de pollos para Sucursal.'),form);
+      if(proteinOrder){
+        host.append(el('h2','Pedidos guardados'));
+        const allDates=[...new Set(model.orders.map(order=>order.date))].sort().reverse();
+        const dates=[...(allDates.includes(model.day)?[model.day]:[]),...allDates.filter(date=>date<model.day).slice(0,5)];
+        if(!dates.length)host.append(el('p','Todavía no hay pedidos guardados.'));
+        for(const date of dates){
+          const group=el('section');group.append(el('h3',date===model.day?'Hoy - '+date:date));
+          for(const order of model.orders.filter(item=>item.date===date)){
+            const panel=el('details');panel.append(el('summary',order.movedBy+' - '+date));
+            for(const item of model.catalog.filter(item=>Object.hasOwn(order.actual,item.id)))
+              panel.append(adjustmentForm(item,order.actual[item.id],item.unit,order.id,'amend-quantity'));
+            group.append(panel);
+          }
+          host.append(group);
+        }
+      }
     } else if(capture){
       const proteins = model.orderCatalog.filter(item=>item.unit==='pollos');
       const vegetables = model.branch.filter(item=>item.branch==='Vegetales');
