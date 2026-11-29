@@ -36,3 +36,11 @@ test('daily summary uses Sheets for new production',async()=>{
  const result=await summary.snapshot(sql,'2026-11-29',{service:()=>({get:async()=>({revision:1,data,finalized:false})})});
  assert.equal(queried,false);assert.equal(result.production.revision,1);
 });
+test('KPI production source reads new dates from Sheets',async()=>{
+ const production=require('../lib/production-daily'),data=production.blank();
+ data.lines.find(line=>line.id==='rosti').done1=3;
+ const sheet={service:()=>({get:async()=>({revision:2,finalized:false,data})})};
+ const query=async()=>{throw Error('Neon was accessed');};
+ const source=await require('../lib/supervision/kpi-store').store(query,sheet).sources('2026-11-29');
+ assert.equal(source.productionRevision,2);assert.equal(source.products.find(x=>x.id==='rosti').produced,3);
+});
