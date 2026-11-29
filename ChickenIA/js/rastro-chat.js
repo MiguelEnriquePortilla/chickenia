@@ -443,7 +443,7 @@ async function save(){
   try{
     const previous=model;
     const result=await inventory('cedis',{...body,revision:model.revision,requestId:retry.id});
-    model=body.lines.some(line=>line.id.startsWith('MERPOL:'))
+    model=body.action==='request-delivered'&&result.revision===0
       ? {...previous,orders:[...result.orders,...previous.orders.filter(order=>!result.orders.some(item=>item.id===order.id))]}
       : result;
     if(action==='count'){
