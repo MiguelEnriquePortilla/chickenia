@@ -2,7 +2,7 @@
 const kpi=require('./kpi');
 const production=require('../production-daily');
 const areaIds={Cocina:'cocina',Freidoras:'freidoras',Rosticero:'rosticero'};
-function store(query){
+function store(query,sheetProduction){
  async function migrate(){
   await query(`CREATE TABLE IF NOT EXISTS supervision_kpi_config(version text PRIMARY KEY,start_date date NOT NULL)`);
   await query(`CREATE TABLE IF NOT EXISTS supervision_kpi_heads(location_id int NOT NULL,date date NOT NULL,cut text NOT NULL,revision int NOT NULL,PRIMARY KEY(location_id,date,cut))`);
@@ -11,8 +11,15 @@ function store(query){
  }
  async function config(){const [r]=await query('SELECT start_date::text FROM supervision_kpi_config WHERE version=$1',[kpi.VERSION]);return r.start_date;}
  async function sources(date){
-  const [tables]=await query("SELECT to_regclass('public.production_daily_live') AS production");
-  const [p]=tables.production?await query('SELECT data,revision,finalized FROM production_daily_live WHERE date=$1::date',[date]):[];
+  let p;
+  if(sheetProduction&&date>=require('../production-daily-sheets').CUTOVER){
+   const actor={business:'chicanito',environment:'production',canWrite:false,id:'kpi'};
+   const record=await sheetProduction.service(actor).get(date);
+   if(record.revision)p=record;
+  }else{
+   const [tables]=await query("SELECT to_regclass('public.production_daily_live') AS production");
+   [p]=tables.production?await query('SELECT data,revision,finalized FROM production_daily_live WHERE date=$1::date',[date]):[];
+  }
   const data=p?production.chickens(p.data):production.blank();
   const products=production.catalog.map(spec=>{
    const line=data.lines.find(l=>l.id===spec.id),values=[line.done1,line.done2,line.done3];

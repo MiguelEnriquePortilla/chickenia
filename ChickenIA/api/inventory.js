@@ -40,6 +40,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         if (user.role !== 'manager') throw new InventoryError('Sin acceso al chat de Rastro.',403);
         if (!req.headers.origin) throw new InventoryError('Origen no permitido.',403);
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
+        if(!queryOverride)query.paperStore=require('../lib/production-paper-sheets').configured();
         return res.status(200).json(await require('../lib/rastro-chat').interpret(req,query,user));
       }
       if (action === 'chat-quick-report') {
@@ -52,6 +53,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
       if (action === 'cedis-history') {
         if (req.method !== 'GET') throw new InventoryError('Consulta no válida.',405);
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
+        if(!queryOverride)query.paperStore=require('../lib/production-paper-sheets').configured();
         return res.status(200).json(await require('../lib/cedis-inventory').history(query,req.query.range));
       }
       if (['cedis-proteins','cedis-vegetables','cedis'].includes(action)) {
@@ -80,6 +82,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           return res.status(200).json({day,weekStart:start.toISOString().slice(0,10),catalog,orderCatalog:catalog,orders:state.orders,adjustments:state.adjustments.map(row=>({...row,id:row.product,unit:vegetableOrder?'kg':'pollos'})),counts:[],cedis:{},receivedPending:{},counted:{},branch:vegetableOrder?catalog:[],revision:0});
         }
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
+        if(!queryOverride)query.paperStore=require('../lib/production-paper-sheets').configured();
         return res.status(200).json(await require('../lib/cedis-inventory').run(query,user,body));
       }
       const repo = getRepository();

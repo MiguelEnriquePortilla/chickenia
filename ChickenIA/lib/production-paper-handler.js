@@ -1,11 +1,18 @@
 'use strict';
 const auth=require('./inventory-auth'),paper=require('./production-paper');
-module.exports=async(req,res,queryOverride)=>{
+module.exports=async(req,res,queryOverride,sheetsOverride)=>{
  res.setHeader('Cache-Control','no-store');
  try{
   const user=auth.authenticate(req);
-  const query=queryOverride||((s,p)=>require('@neondatabase/serverless').neon(process.env.DATABASE_URL)(s,p));
-  const service=paper.service(query);
+  const date=req.method==='GET'?req.query.date:req.body?.date;
+  const sheets=require('./production-paper-sheets');
+  const test=req.query?.test==='1';
+  if(test&&user.name!=='MIGUEL')throw Object.assign(Error('Prueba disponible para Direccion.'),{status:403});
+  if(!queryOverride&&req.method==='POST'&&!test&&date<sheets.CUTOVER)throw Object.assign(Error('Esta fecha se conserva para conciliacion.'),{status:409});
+  const service=!queryOverride&&(test||date>=sheets.CUTOVER)
+   ? (sheetsOverride||sheets.configured(test))
+   : paper.service(queryOverride||((s,p)=>require('@neondatabase/serverless').neon(process.env.DATABASE_URL)(s,p)));
+
   if(req.method==='GET'&&req.query.action==='paper-get')return res.status(200).json(await service.get(req.query.date));
   if(req.method==='POST'&&req.query.action==='paper-save'){
    if(!String(req.headers['content-type']||'').startsWith('application/json'))throw Object.assign(Error('Se requiere JSON.'),{status:415});

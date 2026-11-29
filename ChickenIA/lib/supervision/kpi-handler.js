@@ -21,7 +21,7 @@ function createHandler(queryOverride,clock=()=>new Date()){
    // Daily production and cash currently belong to Jojutla only. Never attribute them to another site.
    const [loc]=await query("SELECT id,name FROM locations WHERE id=$1 AND code='jojutla' AND type='tienda'",[location]);
    if(!loc)kpi.fail('Estos controles están habilitados para Jojutla. Móvil requiere configurar sus horarios.',400);
-   const service=require('./kpi-store').store(query);
+   const service=require('./kpi-store').store(query,queryOverride?undefined:require('../production-daily-sheets').configured());
    if(!migration)migration=service.migrate().catch(e=>{migration=null;throw e;});
    await migration;
    const now=clock();

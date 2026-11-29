@@ -21,7 +21,14 @@ function describe(c,p){
   }
   return result;
 }
-async function snapshot(sql,date){
+async function snapshot(sql,date,sheetOverride){
+  const sheets=require('./production-daily-sheets');
+  if(date>=sheets.CUTOVER){
+    const actor={business:'chicanito',environment:'production',canWrite:false,id:'summary'};
+    const current=await (sheetOverride||sheets.configured()).service(actor).get(date);
+    const p=current.revision?current:null;
+    return {production:p,lines:describe(null,p)};
+  }
   const [tables]=await sql`SELECT to_regclass('public.production_daily_live') AS production`;
   const p=tables.production?(await sql`SELECT revision,data,finalized FROM production_daily_live WHERE date=${date}::date`)[0]:null;
   return {production:p||null,lines:describe(null,p)};

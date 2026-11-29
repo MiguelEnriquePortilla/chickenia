@@ -53,6 +53,13 @@ function consumption(lines, id){
     .reduce((sum, line) => sum + (line.initial || 0) + (line.additional || 0), 0);
 }
 
+async function productionRows(query,from,to){
+  if(!query.paperStore)return query('SELECT date::text date,data FROM production_paper_days WHERE date BETWEEN $1 AND $2 ORDER BY date',[from,to]);
+  const cutoff=require('./production-paper-sheets').CUTOVER;
+  const before=from<cutoff?await query('SELECT date::text date,data FROM production_paper_days WHERE date BETWEEN $1 AND $2 ORDER BY date',[from,to<cutoff?to:shiftDay(cutoff,-1)]):[];
+  const after=to>=cutoff?await query.paperStore.range(from>cutoff?from:cutoff,to):[];
+  return [...before,...after];
+}
 async function start(query, day) {
   const [legacy] = await query('SELECT data FROM inv_state WHERE id=1').catch(error => {
     if(error.code === '42P01') return [];
@@ -69,7 +76,7 @@ async function start(query, day) {
     const key = 'sucursal:' + legacyKeys[item.id];
     if(legacy?.data?.initialized?.[key]) openingBranch[item.id] = (legacy.data.balances[key] || 0) / 1000;
   }
-  const [production] = await query('SELECT data FROM production_paper_days WHERE date=$1',[day]);
+  const [production] = await productionRows(query,day,day);
   const state = {day, cutover: production?.data || [], openingBranch, cedis: openingCedis, counted: {}, orders: [], requests: []};
   await query('INSERT INTO cedis_inventory(id,revision,data) VALUES (1,0,$1::jsonb) ON CONFLICT DO NOTHING',[JSON.stringify(state)]);
 }
@@ -254,7 +261,7 @@ function apply(state, input, user, day, products) {
 }
 async function view(query, row, day, items) {
   const state = row.data;
-  const production = await query('SELECT date::text date,data FROM production_paper_days WHERE date BETWEEN $1 AND $2 ORDER BY date',[state.day,day]);
+  const production = await productionRows(query,state.day,day);
   const legacyShipments = await query(`
     SELECT DISTINCT m.id,i.sku,m.movement_date::text date,m.quantity,m.notes
       FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id
@@ -353,7 +360,7 @@ async function history(query,range,day=today(new Date())){
       if(order.type==='request')add(order.movementDate,id,'branch-in',(order.received||order.actual)[id]||0);
     }
   }
-  const production=await query('SELECT date::text date,data FROM production_paper_days WHERE date BETWEEN $1 AND $2',[from,to]);
+  const production=await productionRows(query,from,to);
   for(const row of production){
     for(const id of Object.keys(consumedBy))add(row.date,id,'branch-used',consumption(row.data,id));
   }
@@ -367,4 +374,4 @@ async function history(query,range,day=today(new Date())){
   return {from,to,rows:[...grouped.values()].sort((a,b)=>b.date.localeCompare(a.date))};
 }
 
-module.exports = {run,catalog,history};
+module.exports = {run,catalog,history,productionRows};
