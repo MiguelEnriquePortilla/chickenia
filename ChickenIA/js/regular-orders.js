@@ -9,17 +9,38 @@
  const itemId=i=>supplier+':'+i;
  const existence=i=>inventory?.cedis?.[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
  const supplierHost=$('supplier-orders');
+ const historyHost=document.createElement('section');
  const endpoint=fromInventory?'supplier-orders':'cedis';
- const supplierLabel=name=>name==='CENTRAL DE ABASTOS'?'Cuautla / Central de Abastos':(fromInventory&&name==='SAMS'?'Sam’s':name);
+ const supplierLabels=new Map([['CENTRAL DE ABASTOS','Cuautla · Central de Abastos'],['SAMS','Sam’s'],['PLÁSTICOS','Plásticos'],['PEREGRINA','Peregrina']]);
+ const supplierLabel=name=>fromInventory?(supplierLabels.get(name)||name):(name==='CENTRAL DE ABASTOS'?'Cuautla / Central de Abastos':name);
  if(fromInventory){
   const page=document.querySelector('main');
-  page.classList.add('orders-supplier-mode');
+  delete document.body.dataset.sharedStandalone;
+  document.body.classList.add('home-page');
+  const homeStyle=document.createElement('link');
+  homeStyle.rel='stylesheet';
+  homeStyle.href='/css/home.css';
+  document.head.append(homeStyle);
+  const shell=document.createElement('div');
+  shell.className='home-screen';
+  const header=document.createElement('header');
+  header.className='home-header daily-header';
+  header.innerHTML='<div class="home-brand"><img src="/icons/sello-2026.png" width="42" height="42" alt=""><div class="chicania-wordmark"><span>Chicken Chican<strong class="brand-ia">IA</strong></span><span class="chicania-credit">powered by <strong>fudiGPT</strong></span></div></div>';
+  page.before(shell);
+  shell.append(header,page);
+  page.classList.add('orders-supplier-mode','home-content');
+  page.querySelector('h1').textContent=supplierLabel(supplier);
+  document.title=supplierLabel(supplier)+' · Listas de pedidos | Chicken ChicanIA';
+  page.querySelector('header p').hidden=true;
+  $('suppliers').hidden=true;
   const back=document.createElement('a');
   back.className='orders-return';
   back.href='/manejo-inventario.html';
-  back.textContent='Volver a Manejo de inventario';
-  page.prepend(back);
+  back.textContent='Manejo de inventario';
+  header.append(back);
   document.querySelector('.orders-hint').hidden=true;
+  $('note').closest('label').after(supplierHost);
+  page.querySelector('.orders-actions').after(historyHost);
  }
  async function loadInventory(){
   inventory=await integration.api(endpoint);
@@ -57,12 +78,13 @@
   button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
   if(fromInventory){
    supplierHost.replaceChildren();
+   historyHost.replaceChildren();
    if(inventory.canWrite)supplierHost.append(button);
    const orders=inventory.orders.filter(order=>order.supplier===supplier);
-   if(!orders.length)return;
    const saved=el('details');
    saved.className='orders-saved';
-   saved.append(el('summary','Pedidos guardados'));
+   saved.append(el('summary','Historial'));
+   if(!orders.length)saved.append(el('p','Aún no hay pedidos guardados para este proveedor.'));
    for(const order of orders){
     const panel=el('details');
     panel.append(el('summary',`${order.date} · ${order.actor}`));
@@ -76,7 +98,7 @@
     panel.append(copyButton);
     saved.append(panel);
    }
-   supplierHost.append(saved);
+   historyHost.append(saved);
    return;
   }
   supplierHost.replaceChildren(button,el('h2','Pedidos guardados'));
@@ -153,7 +175,7 @@
  }
  function update(){const count=selected().length;if($('save-supplier-order'))$('save-supplier-order').disabled=busy||!count;for(const id of ['copy','share','whatsapp'])$(id).disabled=!count;$('capture-title').textContent='LISTA DE PEDIDOS · '+supplier;$('capture-date').textContent=date();$('capture-lines').replaceChildren();for(const {row,qty} of selected()){const p=document.createElement('p');p.textContent=`${qty}${row[1]?" "+row[1]:""} · ${row[0]}`;$('capture-lines').append(p);}if(!count)$('capture-lines').textContent='Escribe cantidades para preparar el pedido.';$('capture-note').textContent=current().note?'Nota: '+current().note:'';}
  function render(){
-  $('suppliers').replaceChildren();for(const name of Object.keys(data.suppliers)){const b=document.createElement('button');b.type='button';b.textContent=supplierLabel(name);if(name===supplier)b.setAttribute('aria-current','page');b.onclick=()=>{if(busy)return;supplier=name;$('product-search').value='';status('');$('manual-copy').hidden=true;render();};$('suppliers').append(b);}
+  $('suppliers').replaceChildren();if(!fromInventory)for(const name of Object.keys(data.suppliers)){const b=document.createElement('button');b.type='button';b.textContent=supplierLabel(name);if(name===supplier)b.setAttribute('aria-current','page');b.onclick=()=>{if(busy)return;supplier=name;$('product-search').value='';status('');$('manual-copy').hidden=true;render();};$('suppliers').append(b);}
   $('products').replaceChildren();rows().forEach((row,i)=>{if(supplier==='PEREGRINA'&&i===data.suppliers.PEREGRINA.length){const h=document.createElement('h2');h.textContent='Harina para crujiente · pedido especial';$('products').append(h);}
    const label=document.createElement('div');label.className='orders-row';label.dataset.index=i;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step='any';input.inputMode='decimal';input.placeholder='—';input.value=stockQuantity(current()[i])===null?'':current()[i];input.setAttribute('aria-label','Cantidad de '+row[0]+(row[1]?' en '+row[1]:''));input.oninput=()=>{current()[i]=input.value;save();update();};input.addEventListener('blur',applyFilters);input.className='order-quantity';const requested=document.createElement('label');requested.className='orders-field';const requestedTitle=document.createElement('span');requestedTitle.textContent='A pedir';requested.append(requestedTitle,input);const existing=document.createElement('label');existing.className='orders-field';const existingTitle=document.createElement('span');existingTitle.textContent='Existencia';const existingInput=document.createElement('input');existingInput.className='order-stock';existingInput.type='number';existingInput.min='0';existingInput.max='1000000';existingInput.step='any';existingInput.inputMode='decimal';existingInput.placeholder='?';existingInput.value=existence(i)??'';existingInput.readOnly=true;existingInput.setAttribute('aria-label','Existencia de '+row[0]+(row[1]?' en '+row[1]:''));existing.append(existingTitle,existingInput);const desc=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row[0];detail.textContent=row[1];desc.append(title);if(row[1])desc.append(detail);desc.className='orders-product';label.append(requested,desc);if(!fromInventory)label.append(existing);$('products').append(label);});
   $('note').value=current().note||'';update();applyFilters();renderOrders();
