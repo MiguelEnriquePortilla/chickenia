@@ -149,7 +149,17 @@
 .inventory-balance { margin-block: 12px 20px; padding-block: 16px; }
 .inventory-balance h3 { margin: 0 0 8px; font: 700 1.1rem/1.3 var(--chicania-font); }
 .inventory-balance p { margin-block: 8px; }
-.inventory-balance button { margin-top: 8px; }
+.inventory-balance .inventory-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--home-line);
+  border-radius: 12px;
+  background: var(--chicania-control);
+  color: var(--home-ink);
+}
 .inventory-home button {
   border: 1px solid var(--home-line);
   border-radius: 12px;

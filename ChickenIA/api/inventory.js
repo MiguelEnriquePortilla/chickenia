@@ -60,13 +60,13 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
         const body = req.method === 'POST' ? (req.body || {}) : undefined;
         const result = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, today(new Date()), user, body);
-        if (req.query.location === 'cedis' && req.query.category === 'proteinas') {
+        if (req.query.category === 'proteinas') {
           result.balance = null;
           if (result.counts.length) {
             const source = test ? require('../lib/protein-orders-sheets').createStore(undefined,{ test }) : proteinStore;
             const movements = await source.load().catch(() => null);
             if (movements) {
-              result.balance = require('../lib/physical-inventory-sheets').cedisProteinBalance(result.counts[0], movements.orders);
+              result.balance = require('../lib/physical-inventory-sheets').proteinBalance(req.query.location, result.counts[0], movements.orders);
             } else {
               result.balanceUnavailable = true;
             }

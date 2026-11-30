@@ -24,21 +24,23 @@ function previousDays(day) {
   });
 }
 
-function cedisProteinBalance(count, orders) {
+function proteinBalance(location, count, orders) {
   if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
-  const sent = new Map();
+  const transfers = new Map();
+  const incoming = location === 'sucursal';
   const countedAt = Date.parse(count.countedAt);
   for (const order of orders) {
     if (!order.receivedAtCapture || !(Date.parse(order.movementAt) > countedAt)) continue;
     for (const [id, qty] of Object.entries(order.actual ?? {})) {
-      sent.set(id, (sent.get(id) || 0) + Math.round(qty * 1000));
+      transfers.set(id, (transfers.get(id) || 0) + Math.round(qty * 1000));
     }
   }
   return {
     countedAt: count.countedAt,
     lines: count.lines.map(({ id, qty }) => {
-      const movement = sent.get(id) || 0;
-      return { id, qty: (Math.round(qty * 1000) - movement) / 1000, counted: qty, sent: movement / 1000 };
+      const movement = transfers.get(id) || 0;
+      const balance = Math.round(qty * 1000) + (incoming ? movement : -movement);
+      return { id, qty: balance / 1000, counted: qty, [incoming ? 'received' : 'sent']: movement / 1000 };
     }),
   };
 }
@@ -129,4 +131,4 @@ function createStore(call = sheets, { test = false } = {}) {
   return { handle };
 }
 
-module.exports = { createStore, cedisProteinBalance };
+module.exports = { createStore, proteinBalance };

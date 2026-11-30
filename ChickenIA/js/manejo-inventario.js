@@ -43,7 +43,7 @@
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
-  const cedisProteinCount = !receiptMode && warehouse === 'cedis' && category === 'proteinas';
+  const proteinCount = !receiptMode && category === 'proteinas';
   let model, period = 'today', dirty = false, busy = false, pending;
 
   function message(text = '') {
@@ -62,10 +62,11 @@
     }
   }
 
-  function showCedisBalance(parent, shareable = false) {
+  function showProteinBalance(parent, shareable = false) {
     const panel = el('section');
     panel.className = 'inventory-record inventory-balance';
-    panel.append(el('h3', 'Saldo actual en CEDIS'));
+    const label = 'Saldo actual en ' + warehouses[warehouse];
+    panel.append(el('h3', label));
     if (!model.balance) {
       panel.append(el('p', model.balanceUnavailable
         ? 'No se pudo consultar el saldo actualizado.'
@@ -77,9 +78,10 @@
     const source = new Intl.DateTimeFormat('es-MX', {
       dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City'
     }).format(new Date(model.balance.countedAt));
-    const basis = 'Conteo del ' + source + ' menos los pedidos posteriores.';
+    const movement = warehouse === 'cedis' ? ' menos los pedidos posteriores.' : ' más las entradas posteriores desde CEDIS.';
+    const basis = 'Conteo del ' + source + movement;
     panel.append(el('p', basis));
-    const report = ['Saldo actual en CEDIS · Proteínas', basis];
+    const report = [label + ' · Proteínas', basis];
     const chickens = model.catalog.filter(item => item.unit === 'pollos');
     if (chickens.length && chickens.every(item => balances.has(item.id))) {
       const total = chickens.reduce((sum, item) => sum + balances.get(item.id).qty, 0);
@@ -97,27 +99,11 @@
       report.push(item.name + ': ' + value);
     }
     if (shareable) {
-      const share = el('button', 'Compartir');
-      share.type = 'button';
-      share.onclick = async () => {
-        const text = report.join('\n');
-        try {
-          if (navigator.share) await navigator.share({ text });
-          else {
-            await navigator.clipboard.writeText(text);
-            message('Saldo copiado.');
-          }
-        } catch (error) {
-          if (error.name === 'AbortError') return;
-          const label = el('label', 'Copia el saldo actual');
-          label.className = 'inventory-note';
-          const copy = el('textarea');
-          Object.assign(copy, { readOnly: true, value: text, rows: report.length });
-          label.append(copy);
-          share.replaceWith(label);
-          copy.select();
-        }
-      };
+      const share = el('a', 'Compartir por WhatsApp');
+      share.className = 'inventory-whatsapp';
+      share.href = 'https://wa.me/?text=' + encodeURIComponent(report.join('\n'));
+      share.target = '_blank';
+      share.rel = 'noopener noreferrer';
       panel.append(share);
     }
     parent.append(panel);
@@ -245,7 +231,7 @@
     switchView.className = 'inventory-back-link inventory-history-link';
     switchView.onclick = async () => {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
-      if (today && cedisProteinCount) {
+      if (today && proteinCount) {
         busy = true;
         try {
           model = await api(endpoint);
@@ -266,7 +252,7 @@
     host.append(heading);
     if (today) {
       host.append(el('p', formatDate(model.day)));
-      if (cedisProteinCount) showCedisBalance(host);
+      if (proteinCount) showProteinBalance(host);
       const record = model.counts.find(count => count.date === model.day);
       if (record) host.append(el('p', `Último registro de ${record.actor}.`));
       if (model.canWrite) {
@@ -276,7 +262,7 @@
       host.append(switchView);
       return;
     }
-    if (cedisProteinCount) showCedisBalance(host, true);
+    if (proteinCount) showProteinBalance(host, true);
     const history = model.counts.filter(count => count.date !== model.day);
     if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
     for (const record of history) {
