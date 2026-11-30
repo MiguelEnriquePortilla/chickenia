@@ -9,7 +9,7 @@ const supplierCatalog = Object.entries(orders.suppliers).flatMap(([supplier, lin
   lines.concat(supplier === 'PEREGRINA' ? orders.flour : []).map(([name, unit], index) => ({
     id: supplier + ':' + index, supplier, name, originalUnit: unit || 'kg', unit: supplier==='MERPOL'?'pollos':'kg',
     place: supplier === 'MERPOL' ? 'Rastro' : 'Almacén',
-    branch: supplier === 'MERPOL' ? 'Proteínas' : supplier === 'CENTRAL DE ABASTOS' ? 'Vegetales' : null
+    branch: supplier === 'MERPOL' ? 'Proteínas' : supplier === 'CENTRAL DE ABASTOS' && name !== 'QUESO PARMESANO' ? 'Vegetales' : null
   })));
 const flourId='legacy:SEC-002';
 const flourSupplierId='PEREGRINA:'+orders.suppliers.PEREGRINA.length;
