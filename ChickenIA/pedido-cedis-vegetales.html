@@ -33,15 +33,19 @@
       <p class="vegetable-order-direction">Sucursal solicita a CEDIS</p>
       <div id="vegetable-order-auth" hidden></div>
       <form id="vegetable-order-form" hidden>
-        <fieldset id="vegetable-order-fields" aria-label="Vegetales del pedido">
+        <fieldset id="vegetable-order-fields" aria-label="Productos del pedido">
           <ul id="vegetable-order-lines" class="inventory-record vegetable-order-lines" hidden></ul>
         </fieldset>
         <button id="vegetable-order-save" class="vegetable-order-save" type="submit" disabled>Guardar pedido</button>
       </form>
       <div id="vegetable-order-result" hidden>
-        <ul id="vegetable-order-saved" class="inventory-record vegetable-order-lines" aria-label="Vegetales guardados"></ul>
+        <ul id="vegetable-order-saved" class="inventory-record vegetable-order-lines" aria-label="Productos guardados"></ul>
         <button id="vegetable-order-new" type="button">Nuevo pedido</button>
       </div>
+      <details id="cedis-order-history" class="inventory-card cedis-order-history" hidden>
+        <summary class="inventory-back-link">Historial</summary>
+        <div id="cedis-order-history-days"></div>
+      </details>
       <p id="vegetable-order-status" class="vegetable-order-status" role="status">Cargando pedido…</p>
       <button id="vegetable-order-reload" type="button" hidden>Reintentar carga</button>
     </main>

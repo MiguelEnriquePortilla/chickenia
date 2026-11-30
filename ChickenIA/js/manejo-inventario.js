@@ -16,7 +16,7 @@
   const status = document.getElementById('inventory-status');
   const title = document.getElementById('inventory-title');
   const back = document.getElementById('inventory-back');
-  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de vegetales' };
+  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de CEDIS · Vegetales' };
   title.textContent = receiptMode ? labels[receipt] : `${warehouses[warehouse]} · ${categories[category]}`;
   document.title = `${title.textContent} | Chicken ChicanIA`;
   document.getElementById('inventory-cards').hidden = true;

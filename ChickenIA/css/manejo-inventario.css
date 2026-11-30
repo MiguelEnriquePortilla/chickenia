@@ -103,6 +103,8 @@
 }
 [data-theme="dark"] .vegetable-order button.vegetable-order-save { border-color: #8a94af; }
 .vegetable-order-status { margin: 8px 0 0; }
+.cedis-order-history { margin-top: 12px; }
+.cedis-order-history > summary { color: var(--home-muted); font-size: .875rem; text-decoration: underline; text-underline-offset: .23em; }
 .vegetable-order-status:empty { margin: 0; }
 #vegetable-order-new, #vegetable-order-reload { margin-top: 14px; }
 #vegetable-order-auth select { display: block; margin-top: 6px; }
