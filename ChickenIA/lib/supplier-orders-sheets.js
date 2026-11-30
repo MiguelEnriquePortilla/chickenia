@@ -24,7 +24,7 @@ function createStore(call = sheets, { test = false } = {}) {
   function view(orders) {
     return {
       orders: Object.keys(suppliers).flatMap(supplier => orders.filter(order => order.supplier === supplier).slice(0, 20))
-        .map(({ requestId, userId, ...order }) => order),
+        .map(({ requestId, userId, ...order }) => ({ id: requestId, ...order })),
     };
   }
 

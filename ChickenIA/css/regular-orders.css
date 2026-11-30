@@ -59,3 +59,9 @@
 .orders-saved { margin-block: 14px; }
 .orders-saved summary { padding-block: 12px; cursor: pointer; }
 .orders-saved > details { margin-left: 12px; }
+.purchase-export { margin-block: 8px 12px; }
+.purchase-export summary { color: var(--gray,#626671); text-decoration: underline; text-underline-offset: .23em; }
+.purchase-export fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.purchase-export-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+.purchase-export-row strong { grid-column: 1 / -1; }
+.purchase-export-row input { display: block; width: 100%; min-height: 44px; font: inherit; padding: 8px; border: 1px solid var(--gray,#626671); border-radius: 8px; background: var(--surface,#fff); color: var(--text,#17213e); }

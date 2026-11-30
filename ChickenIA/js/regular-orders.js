@@ -30,7 +30,7 @@
   shell.append(header,page);
   page.classList.add('orders-supplier-mode','home-content');
   page.querySelector('h1').textContent=supplierLabel(supplier);
-  document.title=supplierLabel(supplier)+' · Listas de pedidos | Chicken ChicanIA';
+  document.title=supplierLabel(supplier)+' · Lista de compras | Chicken ChicanIA';
   page.querySelector('header p').hidden=true;
   $('suppliers').hidden=true;
   const back=document.createElement('a');
@@ -46,6 +46,60 @@
   inventory=await integration.api(endpoint);
   render();
  }
+ function purchaseExcel(order){
+  const {el}=integration;
+  const options=el('details');
+  options.className='purchase-export';
+  options.append(el('summary','Generar Excel para Poster'));
+  const form=el('form');
+  const fields=el('fieldset');
+  const inputs=order.lines.map(line=>{
+   const row=el('div');
+   row.className='purchase-export-row';
+   const name=el('strong',line.name+' · '+line.qty);
+   const unitLabel=el('label','Unidad');
+   const unit=el('input');
+   Object.assign(unit,{type:'text',required:true,maxLength:40,value:line.unit});
+   unit.setAttribute('aria-label','Unidad de '+line.name);
+   unitLabel.append(unit);
+   const priceLabel=el('label','Precio unitario · MXN');
+   const price=el('input');
+   Object.assign(price,{type:'number',inputMode:'decimal',required:true,min:'0',max:'10000000',step:'any'});
+   price.setAttribute('aria-label','Precio unitario de '+line.name);
+   priceLabel.append(price);
+   row.append(name,unitLabel,priceLabel);
+   fields.append(row);
+   return {id:line.id,unit,price};
+  });
+  fields.append(el('button','Descargar Excel'));
+  const feedback=el('p');
+  feedback.setAttribute('role','status');
+  form.append(fields,feedback);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   fields.disabled=true;
+   feedback.textContent='Generando Excel…';
+   try{
+    const response=await fetch('/api/inventory?action=supplier-purchase-excel',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({id:order.id,lines:inputs.map(({id,unit,price})=>({id,unit:unit.value.trim(),price:price.valueAsNumber}))})
+    });
+    if(!response.ok)throw Error((await response.json()).error);
+    const link=el('a');
+    link.href=URL.createObjectURL(await response.blob());
+    link.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'compra.xlsx';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    feedback.textContent='Excel descargado.';
+   }catch(error){
+    feedback.textContent=error.message||'No se pudo descargar el Excel.';
+   }finally{
+    fields.disabled=false;
+   }
+  };
+  options.append(form);
+  return options;
+ }
  async function saveOrder(body){
   if(busy)return;
   busy=true;
@@ -60,7 +114,7 @@
     delete current().note;save();
    }
    render();
-   status(fromInventory?'Pedido guardado.':(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
+   status(fromInventory?'Compra guardada.':(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
   } catch(error){status(error.message);if(error.status===409)await loadInventory().catch(()=>{});}
   finally{
    busy=false;
@@ -71,7 +125,7 @@
  function renderOrders(){
   if(!inventory || !supplierHost)return;
   const {el,orderPanel}=integration;
-  const button=el('button','Guardar pedido');
+  const button=el('button',fromInventory?'Guardar compra':'Guardar pedido');
   button.type='button';
   button.disabled=busy||!selected().length||(fromInventory&&!inventory.canWrite);
   button.id='save-supplier-order';
@@ -84,7 +138,7 @@
    const saved=el('details');
    saved.className='orders-saved';
    saved.append(el('summary','Historial'));
-   if(!orders.length)saved.append(el('p','Aún no hay pedidos guardados para este proveedor.'));
+   if(!orders.length)saved.append(el('p','Aún no hay compras guardadas para este proveedor.'));
    for(const order of orders){
     const panel=el('details');
     panel.append(el('summary',`${order.date} · ${order.actor}`));
@@ -96,6 +150,7 @@
     copyButton.type='button';
     copyButton.onclick=()=>copy(supplierText(order.supplier,order.lines,order.note,savedDate));
     panel.append(copyButton);
+    if(inventory.canWrite&&order.id)panel.append(purchaseExcel(order));
     saved.append(panel);
    }
    historyHost.append(saved);

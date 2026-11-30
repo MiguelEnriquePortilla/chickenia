@@ -35,13 +35,21 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
       }
       const user = auth.authenticate(req);
       if(req.method==='GET'&&action==='session')return res.status(200).json({user});
-      if (action === 'supplier-orders') {
+      if (action === 'supplier-orders' || action === 'supplier-purchase-excel') {
         if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);
         if (req.method === 'POST' && !req.headers.origin) throw new InventoryError('Origen no permitido.',403);
         const test = req.query.test === '1';
         if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
         const body = req.method === 'POST' ? (req.body || {}) : undefined;
         const store = require('../lib/supplier-orders-sheets').createStore(undefined,{ test });
+        if (action === 'supplier-purchase-excel') {
+          if (!body) throw new InventoryError('Usa POST para descargar el archivo.',405);
+          const { orders } = await store.handle(today(new Date()), user);
+          const { file, filename } = await require('../lib/supplier-purchase-excel')(orders, body);
+          res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          res.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
+          return res.status(200).send(file);
+        }
         const result = await store.handle(today(new Date()), user, body);
         return res.status(200).json({ ...result, canWrite: user.role === 'manager' });
       }

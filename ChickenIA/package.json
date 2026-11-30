@@ -8,6 +8,7 @@
     "@neondatabase/serverless": "^0.10.4",
     "jose": "^6.2.12",
     "sharp": "^0.35.4",
+    "write-excel-file": "4.1.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {
