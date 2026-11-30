@@ -1,3 +1,13 @@
+## ChickenIA · Manejo de inventario aprobado y sesión cerrada, 29 de noviembre de 2026
+
+Desde **Inicio → Manejo de inventario**, **Pedidos** captura proteínas y vegetales de Sucursal a CEDIS. **Recepción** consulta el mismo pedido como recibido en la cantidad solicitada. **Inventario** registra el conteo físico de cada categoría en CEDIS y Sucursal, con **Hoy** y **Historial** para los cinco días anteriores. **Listas de pedidos** reúne Cuautla · Central de Abastos, Sam’s, Plásticos, Peregrina y MERPOL. [Abrir el módulo publicado](https://chickenia.chicanito.app/manejo-inventario.html).
+
+Nuevas capturas y correcciones del módulo en Google Sheets, en **Pedidos Proteínas**, **Pedidos Vegetales**, **Inventario físico** y **Listas de pedidos**. Estas rutas operan sin Neon. Las rutas anteriores que usan Neon y la conciliación de datos históricos conservan su propio alcance. CEDIS y Sucursal corresponden a almacenes de la misma cuenta de Poster. La importación de transferencias desde Excel queda fuera de esta entrega.
+
+Producción aprobada en `36e3763`. Se verificaron la navegación móvil y el guardado en pestañas de prueba. La minuta, los enlaces a las pestañas y las capturas están en Drive de Chicanito, **08 · SESIONES Y ACUERDOS**, como «ChickenIA · Cierre de Manejo de inventario», con fecha del 29 de noviembre de 2026. Sesión cerrada con aprobación de Miguel.
+
+---
+
 ## ChickenIA - Personal y Plásticos: aceptado y sesión cerrada, 15 noviembre 2026
 
 Miguel confirmó: «Ya lo revisé y todo funciona bien. Documenta, actualiza y cierra la sesión.» Asistencias por persona sin importes y Nómina separada Persona/Equipo, filtros, menú/encabezado/sesión compartidos, revisión de Lilian y reportes WhatsApp/impresión/PDF aceptados. Tabla anterior sustituida. FILTROS PARA FREIDORA incorporado a Plásticos (24 artículos). Publicación funcional c231884, Vercel READY; pruebas y comprobaciones documentadas.
