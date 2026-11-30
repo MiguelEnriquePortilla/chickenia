@@ -392,6 +392,18 @@
         "",
         "",
         ""
+      ],
+      [
+        "Bolsas Chicanitas",
+        "",
+        "",
+        ""
+      ],
+      [
+        "Papel Chicanito",
+        "",
+        "",
+        ""
       ]
     ],
     "CENTRAL DE ABASTOS": [
