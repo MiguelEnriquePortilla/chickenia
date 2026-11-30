@@ -5,6 +5,27 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { createStore } = require('../lib/physical-inventory-sheets');
 
+test('CEDIS protein balance subtracts corrected orders after the original count and leaves uncounted items unknown', () => {
+  const { cedisProteinBalance } = require('../lib/physical-inventory-sheets');
+  const count = {
+    date: '2026-11-30', countedAt: '2026-11-30T12:53:18Z', at: '2026-11-30T22:00:00Z',
+    lines: [{ id: 'MERPOL:0', qty: 346 }, { id: 'MERPOL:1', qty: 115 }],
+  };
+  const orders = [
+    { receivedAtCapture: true, movementAt: '2026-11-30T11:00:00Z', actual: { 'MERPOL:0': 20 } },
+    { receivedAtCapture: true, movementAt: '2026-11-30T19:34:28Z', actual: { 'MERPOL:0': 100, 'MERPOL:1': 60 } },
+    { receivedAtCapture: true, movementAt: '2026-11-30T21:21:11Z', actual: { 'CPIK:0': 3.2 } },
+    { receivedAtCapture: false, movementAt: '2026-11-30T21:21:11Z', actual: { 'MERPOL:1': 10 } },
+  ];
+  const balance = cedisProteinBalance(count, orders);
+  assert.equal(balance.countedAt, count.countedAt);
+  assert.deepEqual(balance.lines, [
+    { id: 'MERPOL:0', qty: 246, counted: 346, sent: 100 },
+    { id: 'MERPOL:1', qty: 55, counted: 115, sent: 60 },
+  ]);
+  assert.equal(cedisProteinBalance(null, orders), null);
+});
+
 const user = { id: 'nancy', name: 'NANCY', role: 'manager' };
 const day = '2026-11-29';
 const id = 'CENTRAL DE ABASTOS:4';

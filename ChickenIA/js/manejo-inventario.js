@@ -43,6 +43,7 @@
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
+  const cedisProteinCount = !receiptMode && warehouse === 'cedis' && category === 'proteinas';
   let model, period = 'today', dirty = false, busy = false, pending;
 
   function message(text = '') {
@@ -59,6 +60,67 @@
       row.append(el('span', item.name), el('strong', `${quantity.format(qty)} ${item.unit}`));
       parent.append(row);
     }
+  }
+
+  function showCedisBalance(parent, shareable = false) {
+    const panel = el('section');
+    panel.className = 'inventory-record inventory-balance';
+    panel.append(el('h3', 'Saldo actual en CEDIS'));
+    if (!model.balance) {
+      panel.append(el('p', model.balanceUnavailable
+        ? 'No se pudo consultar el saldo actualizado.'
+        : 'Aún no hay un conteo reciente para calcular el saldo.'));
+      parent.append(panel);
+      return;
+    }
+    const balances = new Map(model.balance.lines.map(line => [line.id, line]));
+    const source = new Intl.DateTimeFormat('es-MX', {
+      dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City'
+    }).format(new Date(model.balance.countedAt));
+    const basis = 'Conteo del ' + source + ' menos los pedidos posteriores.';
+    panel.append(el('p', basis));
+    const report = ['Saldo actual en CEDIS · Proteínas', basis];
+    const chickens = model.catalog.filter(item => item.unit === 'pollos');
+    if (chickens.length && chickens.every(item => balances.has(item.id))) {
+      const total = chickens.reduce((sum, item) => sum + balances.get(item.id).qty, 0);
+      const totalText = 'Total de pollos: ' + quantity.format(total);
+      panel.append(el('p', totalText));
+      report.push(totalText);
+    }
+    for (const item of model.catalog) {
+      const entry = balances.get(item.id);
+      const value = entry ? quantity.format(entry.qty) + ' ' + item.unit : 'Sin conteo';
+      const row = el('div');
+      row.className = 'inventory-row';
+      row.append(el('span', item.name), el('strong', value));
+      panel.append(row);
+      report.push(item.name + ': ' + value);
+    }
+    if (shareable) {
+      const share = el('button', 'Compartir');
+      share.type = 'button';
+      share.onclick = async () => {
+        const text = report.join('\n');
+        try {
+          if (navigator.share) await navigator.share({ text });
+          else {
+            await navigator.clipboard.writeText(text);
+            message('Saldo copiado.');
+          }
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          const label = el('label', 'Copia el saldo actual');
+          label.className = 'inventory-note';
+          const copy = el('textarea');
+          Object.assign(copy, { readOnly: true, value: text, rows: report.length });
+          label.append(copy);
+          share.replaceWith(label);
+          copy.select();
+        }
+      };
+      panel.append(share);
+    }
+    parent.append(panel);
   }
 
   function showReceipts() {
@@ -181,8 +243,19 @@
     const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
     switchView.type = 'button';
     switchView.className = 'inventory-back-link inventory-history-link';
-    switchView.onclick = () => {
+    switchView.onclick = async () => {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+      if (today && cedisProteinCount) {
+        busy = true;
+        try {
+          model = await api(endpoint);
+        } catch (error) {
+          message(error.message);
+          return;
+        } finally {
+          busy = false;
+        }
+      }
       period = today ? 'history' : 'today';
       dirty = false;
       pending = null;
@@ -193,6 +266,7 @@
     host.append(heading);
     if (today) {
       host.append(el('p', formatDate(model.day)));
+      if (cedisProteinCount) showCedisBalance(host);
       const record = model.counts.find(count => count.date === model.day);
       if (record) host.append(el('p', `Último registro de ${record.actor}.`));
       if (model.canWrite) {
@@ -202,6 +276,7 @@
       host.append(switchView);
       return;
     }
+    if (cedisProteinCount) showCedisBalance(host, true);
     const history = model.counts.filter(count => count.date !== model.day);
     if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
     for (const record of history) {

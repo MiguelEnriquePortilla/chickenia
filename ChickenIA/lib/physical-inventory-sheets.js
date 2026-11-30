@@ -24,6 +24,25 @@ function previousDays(day) {
   });
 }
 
+function cedisProteinBalance(count, orders) {
+  if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
+  const sent = new Map();
+  const countedAt = Date.parse(count.countedAt);
+  for (const order of orders) {
+    if (!order.receivedAtCapture || !(Date.parse(order.movementAt) > countedAt)) continue;
+    for (const [id, qty] of Object.entries(order.actual ?? {})) {
+      sent.set(id, (sent.get(id) || 0) + Math.round(qty * 1000));
+    }
+  }
+  return {
+    countedAt: count.countedAt,
+    lines: count.lines.map(({ id, qty }) => {
+      const movement = sent.get(id) || 0;
+      return { id, qty: (Math.round(qty * 1000) - movement) / 1000, counted: qty, sent: movement / 1000 };
+    }),
+  };
+}
+
 function createStore(call = sheets, { test = false } = {}) {
   const sheetId = test ? 2610 : 2609;
   const tab = test ? 'Prueba inventario físico' : 'Inventario físico';
@@ -38,14 +57,16 @@ function createStore(call = sheets, { test = false } = {}) {
 
   function view(location, category, day, catalog, entries) {
     const latest = new Map();
+    const initial = new Map();
     for (const record of entries) {
       if (!latest.has(record.date) || record.revision > latest.get(record.date).revision) latest.set(record.date, record);
+      if (!initial.has(record.date) || record.revision < initial.get(record.date).revision) initial.set(record.date, record);
     }
     return {
       day, catalog,
       counts: previousDays(day).filter(date => latest.has(date)).map(date => {
         const { requestId, fingerprint, ...count } = latest.get(date);
-        return count;
+        return { ...count, countedAt: initial.get(date).at };
       }),
     };
   }
@@ -108,4 +129,4 @@ function createStore(call = sheets, { test = false } = {}) {
   return { handle };
 }
 
-module.exports = { createStore };
+module.exports = { createStore, cedisProteinBalance };

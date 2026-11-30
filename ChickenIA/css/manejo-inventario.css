@@ -146,6 +146,10 @@
   background: transparent;
   padding-inline: 0;
 }
+.inventory-balance { margin-block: 12px 20px; padding-block: 16px; }
+.inventory-balance h3 { margin: 0 0 8px; font: 700 1.1rem/1.3 var(--chicania-font); }
+.inventory-balance p { margin-block: 8px; }
+.inventory-balance button { margin-top: 8px; }
 .inventory-home button {
   border: 1px solid var(--home-line);
   border-radius: 12px;
