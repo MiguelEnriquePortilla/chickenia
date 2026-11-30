@@ -52,7 +52,18 @@
 .inventory-record[open] > summary { border-bottom: 1px solid var(--home-line); }
 .inventory-record > summary:focus-visible { outline: 3px solid #d9a441; outline-offset: 2px; }
 
-.inventory-period { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.inventory-home .inventory-section-heading {
+  margin: 0 0 8px;
+  color: var(--home-ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.inventory-home button.inventory-history-link {
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
 .inventory-home button {
   border: 1px solid var(--home-line);
   border-radius: 12px;

@@ -163,24 +163,24 @@
   function render() {
     host.replaceChildren();
     if (receiptMode) return showReceipts();
-    const options = el('div');
-    options.className = 'inventory-period';
-    for (const [value, label] of [['today', 'Hoy'], ['history', 'Historial']]) {
-      const button = el('button', label);
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(period === value));
-      button.onclick = () => {
-        if (busy || period === value || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
-        period = value;
-        dirty = false;
-        pending = null;
-        message();
-        render();
-      };
-      options.append(button);
-    }
-    host.append(options);
-    if (period === 'today') {
+    const today = period === 'today';
+    const heading = el('h2', today ? 'Hoy' : 'Historial');
+    heading.className = 'inventory-section-heading';
+    heading.tabIndex = -1;
+    const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
+    switchView.type = 'button';
+    switchView.className = 'inventory-back-link inventory-history-link';
+    switchView.onclick = () => {
+      if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+      period = today ? 'history' : 'today';
+      dirty = false;
+      pending = null;
+      message();
+      render();
+      host.querySelector('.inventory-section-heading').focus();
+    };
+    host.append(heading);
+    if (today) {
       host.append(el('p', formatDate(model.day)));
       const record = model.counts.find(count => count.date === model.day);
       if (record) host.append(el('p', `Último registro de ${record.actor}.`));
@@ -188,6 +188,7 @@
         host.append(el('p', 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.'), countForm(record, model.day));
       } else if (record) showLines(host, record.lines);
       else host.append(el('p', 'Aún no hay conteo de hoy.'));
+      host.append(switchView);
       return;
     }
     const history = model.counts.filter(count => count.date !== model.day);
@@ -220,6 +221,7 @@
       }
       host.append(panel);
     }
+    host.append(switchView);
   }
 
   async function load() {
