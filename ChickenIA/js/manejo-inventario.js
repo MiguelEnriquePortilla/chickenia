@@ -27,6 +27,17 @@
   back.href = '/manejo-inventario.html';
   back.textContent = 'Volver';
   back.setAttribute('aria-label', 'Volver a Manejo de inventario');
+  if (receiptMode) {
+    document.body.classList.add('inventory-section-page');
+    const intro = el('div');
+    intro.className = 'inventory-section-intro';
+    intro.dataset.areaTone = 'cocina';
+    const direction = el('p', 'De CEDIS a Sucursal');
+    direction.className = 'inventory-section-direction';
+    const art = document.querySelector('#inventory-cards [data-area-tone="cocina"] .inventory-card-art').cloneNode(true);
+    title.before(intro);
+    intro.append(title, direction, art);
+  }
 
   const endpoint = receiptMode
     ? (receipt === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
@@ -77,7 +88,6 @@
       return record;
     }
 
-    const route = el('p', 'De CEDIS a Sucursal');
     const history = el('details');
     history.className = 'inventory-card cedis-order-history';
     const link = el('summary', 'Historial');
@@ -86,7 +96,7 @@
     const dates = [...ordersByDay.keys()].filter(day => day !== model.day).sort().reverse();
     for (const day of dates) history.append(receiptDay(day, formatDate(day)));
     if (!dates.length) history.append(el('p', 'Aún no hay recepciones de los cinco días anteriores.'));
-    host.append(route, receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
+    host.append(receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
   }
 
   function countForm(record, date) {
