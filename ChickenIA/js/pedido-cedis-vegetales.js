@@ -208,6 +208,7 @@
     }
     if (!groups.size) days.append(el('p', 'No hay pedidos de hoy ni de los cinco días anteriores.'));
     history.hidden = false;
+    if (location.hash === '#cedis-order-history') history.open = true;
   }
 
   async function load() {

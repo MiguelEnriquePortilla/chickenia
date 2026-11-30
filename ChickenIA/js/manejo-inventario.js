@@ -9,6 +9,7 @@
   const warehouses = { cedis: 'CEDIS', sucursal: 'Sucursal' };
   const receiptMode = Object.hasOwn(categories, receipt);
   const countMode = Object.hasOwn(categories, category) && Object.hasOwn(warehouses, warehouse);
+  const branchOrderMode = !receiptMode && countMode && warehouse === 'sucursal';
   if (!receiptMode && !countMode) {
     document.body.classList.add('inventory-cover');
     return;
@@ -31,19 +32,18 @@
   const intro = el('div');
   intro.className = 'inventory-section-intro';
   intro.dataset.areaTone = receiptMode ? 'cocina' : 'rosticero';
-  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : 'Conteo físico');
+  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : branchOrderMode ? 'Pedido a CEDIS' : 'Conteo físico');
   description.className = 'inventory-section-direction';
   const art = document.querySelector(`#inventory-cards [data-area-tone="${intro.dataset.areaTone}"] .inventory-card-art`).cloneNode(true);
   title.before(intro);
   intro.append(title, description, art);
 
-  const endpoint = receiptMode
-    ? (receipt === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
+  const endpoint = receiptMode || branchOrderMode
+    ? ((receiptMode ? receipt : category) === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
     : `physical-inventory&location=${warehouse}&category=${category}`;
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
-  const compactCount = !receiptMode && (warehouse === 'cedis' || category === 'vegetales');
   const countHint = 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.';
   let model, period = 'today', dirty = false, busy = false, pending;
 
@@ -99,40 +99,92 @@
       panel.append(row);
       report.push(item.name + ': ' + value);
     }
-    if (shareable) {
-      const share = el('a', 'Compartir por WhatsApp');
-      share.className = 'inventory-whatsapp';
-      share.href = 'https://wa.me/?text=' + encodeURIComponent(report.join('\n'));
-      share.target = '_blank';
-      share.rel = 'noopener noreferrer';
-      panel.append(share);
-    }
+    if (shareable) panel.append(whatsappLink(report));
     parent.append(panel);
+  }
+
+  function whatsappLink(report) {
+    const share = el('a', 'Compartir por WhatsApp');
+    share.className = 'inventory-whatsapp';
+    share.href = 'https://wa.me/?text=' + encodeURIComponent(report.join('\n'));
+    share.target = '_blank';
+    share.rel = 'noopener noreferrer';
+    return share;
   }
 
   function showReceipts() {
     const oldest = new Date(model.day + 'T12:00:00Z');
     oldest.setUTCDate(oldest.getUTCDate() - 5);
     const cutoff = oldest.toISOString().slice(0, 10);
-    const ordersByDay = new Map();
+    const totalsByDay = new Map();
     for (const order of model.orders) {
       if (!order.receivedAtCapture || !order.actual || order.date < cutoff || order.date > model.day) continue;
-      if (!ordersByDay.has(order.date)) ordersByDay.set(order.date, []);
-      ordersByDay.get(order.date).push(order);
+      if (!totalsByDay.has(order.date)) totalsByDay.set(order.date, new Map());
+      const totals = totalsByDay.get(order.date);
+      for (const [id, qty] of Object.entries(order.actual)) {
+        totals.set(id, (totals.get(id) || 0) + Math.round(qty * 1000));
+      }
     }
 
+    const linesFor = day => [...(totalsByDay.get(day) || [])].map(([id, qty]) => ({ id, qty: qty / 1000 }));
     function receiptDay(day, label, open = false) {
       const record = el('details');
       record.className = 'inventory-record';
       record.open = open;
       record.append(el('summary', label));
-      const totals = new Map();
-      for (const order of ordersByDay.get(day) || []) {
-        for (const [id, qty] of Object.entries(order.actual)) totals.set(id, (totals.get(id) || 0) + qty);
-      }
-      if (totals.size) showLines(record, [...totals].map(([id, qty]) => ({ id, qty })));
-      else record.append(el('p', 'Aún no hay recepciones hoy.'));
+      const lines = linesFor(day);
+      if (lines.length) showLines(record, lines);
+      else record.append(el('p', branchOrderMode ? 'Aún no hay pedidos a CEDIS hoy.' : 'Aún no hay recepciones hoy.'));
       return record;
+    }
+
+    const dates = [...totalsByDay.keys()].filter(day => day !== model.day).sort().reverse();
+    if (branchOrderMode) {
+      const today = period === 'today';
+      const heading = el('h2', today ? 'Hoy' : 'Historial');
+      heading.className = 'inventory-section-heading';
+      heading.tabIndex = -1;
+      const current = receiptDay(model.day, formatDate(model.day), true);
+      const controls = el('div');
+      controls.className = 'inventory-count-actions';
+      const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
+      switchView.type = 'button';
+      switchView.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          model = await api(endpoint);
+          period = today ? 'history' : 'today';
+          message();
+          render();
+          host.querySelector('.inventory-section-heading').focus();
+        } catch (error) {
+          message(error.message);
+        } finally {
+          busy = false;
+        }
+      };
+      const edit = el('a', 'Corregir pedido');
+      edit.className = 'inventory-back-link';
+      edit.href = '/pedido-cedis-vegetales.html' + (category === 'proteinas' ? '?categoria=proteinas' : '') + '#cedis-order-history';
+      controls.append(switchView, edit);
+      host.append(heading, current);
+      if (!today) {
+        const lines = linesFor(model.day);
+        if (lines.length) {
+          const report = ['Inventario de Sucursal · ' + categories[category], formatDate(model.day)];
+          for (const { id, qty } of lines) {
+            const item = model.catalog.find(product => product.id === id);
+            if (item) report.push(item.name + ': ' + quantity.format(qty) + ' ' + item.unit);
+          }
+          current.classList.add('inventory-balance');
+          current.append(whatsappLink(report));
+        }
+        for (const day of dates) host.append(receiptDay(day, formatDate(day)));
+        if (!dates.length) host.append(el('p', 'Aún no hay pedidos en los cinco días anteriores.'));
+      }
+      host.append(controls);
+      return;
     }
 
     const history = el('details');
@@ -140,7 +192,6 @@
     const link = el('summary', 'Historial');
     link.className = 'inventory-back-link';
     history.append(link);
-    const dates = [...ordersByDay.keys()].filter(day => day !== model.day).sort().reverse();
     for (const day of dates) history.append(receiptDay(day, formatDate(day)));
     if (!dates.length) history.append(el('p', 'Aún no hay recepciones de los cinco días anteriores.'));
     host.append(receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
@@ -262,14 +313,14 @@
 
   function render() {
     host.replaceChildren();
-    if (receiptMode) return showReceipts();
+    if (receiptMode || branchOrderMode) return showReceipts();
     const today = period === 'today';
     const heading = el('h2', today ? 'Hoy' : 'Historial');
     heading.className = 'inventory-section-heading';
     heading.tabIndex = -1;
     const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
     switchView.type = 'button';
-    if (!today || !compactCount) switchView.className = 'inventory-back-link inventory-history-link';
+    if (!today) switchView.className = 'inventory-back-link inventory-history-link';
     switchView.onclick = async () => {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
       if (today) {
@@ -295,15 +346,13 @@
       host.append(el('p', formatDate(model.day)));
       showBalance(host);
       const record = model.counts.find(count => count.date === model.day);
-      if (record && compactCount) {
+      if (record) {
         showLatestCount(record, switchView);
         return;
       }
-      if (record) host.append(el('p', `Último registro de ${record.actor}.`));
       if (model.canWrite) {
         host.append(el('p', countHint), countForm(record, model.day));
-      } else if (record) showLines(host, record.lines);
-      else host.append(el('p', 'Aún no hay conteo de hoy.'));
+      } else host.append(el('p', 'Aún no hay conteo de hoy.'));
       host.append(switchView);
       return;
     }
