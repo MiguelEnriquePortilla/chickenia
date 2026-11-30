@@ -1,0 +1,66 @@
+.inventory-home [hidden] { display: none; }
+
+.inventory-card > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.inventory-card > summary::-webkit-details-marker { display: none; }
+.inventory-card > summary:focus-visible { outline: 3px solid #d9a441; outline-offset: 3px; }
+.inventory-card[open] > summary { background: var(--chicania-active); color: var(--chicania-active-ink); }
+
+.inventory-card-links, .inventory-record {
+  margin-top: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--home-line);
+  border-radius: 16px;
+  background: var(--home-sheet);
+}
+
+.inventory-card-links a, .inventory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 10px;
+  color: var(--home-ink);
+}
+
+.inventory-card-links a + a, .inventory-row + .inventory-row { border-top: 1px solid var(--home-line); }
+.inventory-record > summary { padding-block: 14px; cursor: pointer; list-style: none; }
+.inventory-record > summary::-webkit-details-marker { display: none; }
+.inventory-record[open] > summary { border-bottom: 1px solid var(--home-line); }
+.inventory-record > summary:focus-visible { outline: 3px solid #d9a441; outline-offset: 2px; }
+
+.inventory-period { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.inventory-home button {
+  border: 1px solid var(--home-line);
+  border-radius: 12px;
+  padding: 10px 16px;
+  min-height: 44px;
+  background: var(--chicania-control);
+  color: var(--home-ink);
+  cursor: pointer;
+  font: inherit;
+}
+.inventory-home button[aria-pressed="true"] { background: var(--chicania-active); color: var(--chicania-active-ink); }
+.inventory-home button:disabled { opacity: .65; cursor: default; }
+.inventory-home fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
+.inventory-home form button { margin-block: 14px; }
+.inventory-home input[type="number"] { width: 7rem; max-width: 40%; }
+.inventory-home :is(input, textarea, select) {
+  padding: 8px;
+  border: 1px solid var(--home-line);
+  border-radius: 8px;
+  background: var(--home-sheet);
+  color: var(--home-ink);
+  font: inherit;
+}
+.inventory-note { display: grid; gap: 6px; margin-top: 12px; }
+.inventory-note textarea { width: 100%; resize: vertical; }
+.inventory-home .inventory-unit { display: block; color: var(--home-muted); }
+#inventory-status { margin-top: 16px; }
+#inventory-content > p { margin-block: 12px; }

@@ -131,7 +131,8 @@
   if(!page) return;
   const host = document.getElementById('cedis-content'), status = document.getElementById('cedis-status');
   const messages = {'amend-count':'Conteo corregido en el historial.','amend-quantity':'Corrección guardada en el historial.',count:'Conteo guardado en CEDIS.','request-delivered':'Pedido guardado como recibido en Sucursal.',dispatch:'Salida guardada. Ya cuenta en Sucursal.',correct:'Diferencia de entrega guardada.'};
-  const view = new URLSearchParams(location.search).get('view');
+  const params = new URLSearchParams(location.search);
+  const view = params.get('view');
   const mode = page.dataset.operation === 'branch' && view === 'adjustments' ? 'adjustments' : page.dataset.operation;
   const capture = mode === 'request' && view === 'capture';
   const warehouse = mode === 'request' && !['capture','rastro','history'].includes(view);
@@ -139,13 +140,15 @@
   const orderCapture = warehouse || proteinOrder;
   const capturePage = capture || orderCapture;
   if(mode === 'request'){
-    const heading = {capture:'Registrar llegada a Sucursal',rastro:'Pedido a Rastro',history:'Historial de pedidos'}[view] || 'Pedido de hoy · Almacén';
+    const fromInventory = orderCapture && params.get('desde') === 'inventario';
+    const heading = fromInventory ? `Pedido a CEDIS · ${proteinOrder?'Proteínas':'Vegetales'}` :
+      ({capture:'Registrar llegada a Sucursal',rastro:'Pedido a Rastro',history:'Historial de pedidos'}[view] || 'Pedido de hoy · Almacén');
     page.querySelector('h1').textContent=heading;
     document.title=heading+' · Chicken ChicanIA';
     if(orderCapture){
-      const lists=el('a','Listas de pedidos');
-      lists.href='/pedidos.html';lists.className='cedis-list-link';
-      page.querySelector('h1').after(lists);
+      const link=el('a',fromInventory?'Volver a Manejo de inventario':'Listas de pedidos');
+      link.href=fromInventory?'/manejo-inventario.html':'/pedidos.html';link.className='cedis-list-link';
+      page.querySelector('h1').after(link);
     }
     if(capture){
       const back=el('a','Volver al chat');

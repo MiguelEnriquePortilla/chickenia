@@ -1,0 +1,218 @@
+'use strict';
+
+(() => {
+  const params = new URLSearchParams(location.search);
+  const receipt = params.get('recepcion');
+  const category = params.get('inventario');
+  const warehouse = params.get('almacen');
+  const categories = { proteinas: 'Proteínas', vegetales: 'Vegetales' };
+  const warehouses = { cedis: 'CEDIS', sucursal: 'Sucursal' };
+  const receiptMode = Object.hasOwn(categories, receipt);
+  const countMode = Object.hasOwn(categories, category) && Object.hasOwn(warehouses, warehouse);
+  if (!receiptMode && !countMode) return;
+
+  const { api, el, login } = window.ChicanitoStock;
+  const host = document.getElementById('inventory-content');
+  const status = document.getElementById('inventory-status');
+  const title = document.getElementById('inventory-title');
+  const back = document.getElementById('inventory-back');
+  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de vegetales' };
+  title.textContent = receiptMode ? labels[receipt] : `${warehouses[warehouse]} · ${categories[category]}`;
+  document.title = `${title.textContent} | Chicken ChicanIA`;
+  document.getElementById('inventory-cards').hidden = true;
+  host.hidden = false;
+  back.href = '/manejo-inventario.html';
+  back.textContent = 'Volver a Manejo de inventario';
+
+  const endpoint = receiptMode
+    ? (receipt === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
+    : `physical-inventory&location=${warehouse}&category=${category}`;
+  const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
+  const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
+  let model, period = 'today', dirty = false, busy = false, pending;
+
+  function message(text = '') {
+    status.textContent = text;
+    status.hidden = !text;
+  }
+
+  function showLines(parent, lines) {
+    for (const { id, qty } of lines) {
+      const item = model.catalog.find(product => product.id === id);
+      if (!item) continue;
+      const row = el('div');
+      row.className = 'inventory-row';
+      row.append(el('span', item.name), el('strong', `${quantity.format(qty)} ${item.unit}`));
+      parent.append(row);
+    }
+  }
+
+  function showReceipts() {
+    const oldest = new Date(model.day + 'T12:00:00Z');
+    oldest.setUTCDate(oldest.getUTCDate() - 5);
+    const orders = model.orders.filter(order => order.receivedAtCapture && order.date <= model.day && order.date >= oldest.toISOString().slice(0, 10));
+    host.append(el('p', 'Los pedidos se registran como recibidos por la misma cantidad.'));
+    if (!orders.length) host.append(el('p', 'Aún no hay recepciones en los últimos seis días.'));
+    for (const order of orders) {
+      const record = el('details');
+      record.className = 'inventory-record';
+      record.open = order.date === model.day;
+      const time = new Date(order.movementAt).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit' });
+      record.append(el('summary', `${order.date === model.day ? 'Hoy' : formatDate(order.date)} · ${time} · ${order.actor}`));
+      showLines(record, Object.entries(order.actual).map(([id, qty]) => ({ id, qty })));
+      host.append(record);
+    }
+  }
+
+  function countForm(record, date) {
+    const form = el('form');
+    const fields = el('fieldset');
+    const counts = new Map(record?.lines.map(({ id, qty }) => [id, qty]));
+    const inputs = model.catalog.map(item => {
+      const label = el('label');
+      label.className = 'inventory-row';
+      const name = el('span', item.name);
+      const unit = el('small', item.unit);
+      unit.className = 'inventory-unit';
+      name.append(unit);
+      const input = el('input');
+      Object.assign(input, { type: 'number', inputMode: 'decimal', min: '0', max: '1000000', step: '0.001', value: counts.get(item.id) ?? '' });
+      label.append(name, input);
+      fields.append(label);
+      return { id: item.id, input };
+    });
+
+    let note;
+    if (record) {
+      const label = el('label', 'Motivo de la corrección');
+      label.className = 'inventory-note';
+      note = el('textarea');
+      Object.assign(note, { rows: 2, required: true, maxLength: 1000 });
+      label.append(note);
+      fields.append(label);
+    }
+    fields.append(el('button', record ? 'Guardar corrección' : 'Guardar conteo'));
+    form.append(fields);
+    form.oninput = () => { dirty = true; };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (busy) return;
+      const lines = inputs.filter(({ input }) => input.value !== '').map(({ id, input }) => ({ id, qty: input.valueAsNumber }));
+      if (!lines.length) {
+        message('Captura al menos una cantidad. Escribe 0 si contaste que no hay existencias.');
+        inputs[0].input.focus();
+        return;
+      }
+      const payload = { date, revision: record?.revision || 0, note: note?.value.trim() || '', lines };
+      const signature = JSON.stringify(payload);
+      if (pending?.signature !== signature) pending = { signature, requestId: crypto.randomUUID() };
+      busy = true;
+      fields.disabled = true;
+      message('Guardando…');
+      try {
+        model = await api(endpoint, { ...payload, requestId: pending.requestId });
+        dirty = false;
+        pending = null;
+        render();
+        const savedPanel = host.querySelector(`[data-date="${date}"]`);
+        if (savedPanel) savedPanel.open = true;
+        message(record ? 'Corrección guardada.' : 'Conteo guardado.');
+      } catch (error) {
+        message(error.message);
+        if (error.status === 409) {
+          const refresh = el('button', 'Consultar versión guardada');
+          refresh.type = 'button';
+          refresh.onclick = () => {
+            if (!confirm('¿Descartar los cambios sin guardar y consultar la última versión?')) return;
+            dirty = false;
+            pending = null;
+            load().catch(error => message(error.message));
+          };
+          status.append(' ', refresh);
+        }
+      } finally {
+        busy = false;
+        fields.disabled = false;
+      }
+    };
+    return form;
+  }
+
+  function render() {
+    host.replaceChildren();
+    if (receiptMode) return showReceipts();
+    const options = el('div');
+    options.className = 'inventory-period';
+    for (const [value, label] of [['today', 'Hoy'], ['history', 'Historial']]) {
+      const button = el('button', label);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(period === value));
+      button.onclick = () => {
+        if (busy || period === value || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+        period = value;
+        dirty = false;
+        pending = null;
+        message();
+        render();
+      };
+      options.append(button);
+    }
+    host.append(options);
+    if (period === 'today') {
+      host.append(el('p', formatDate(model.day)));
+      const record = model.counts.find(count => count.date === model.day);
+      if (record) host.append(el('p', `Último registro de ${record.actor}.`));
+      if (model.canWrite) {
+        host.append(el('p', 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.'), countForm(record, model.day));
+      } else if (record) showLines(host, record.lines);
+      else host.append(el('p', 'Aún no hay conteo de hoy.'));
+      return;
+    }
+    const history = model.counts.filter(count => count.date !== model.day);
+    if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
+    for (const record of history) {
+      const panel = el('details');
+      panel.className = 'inventory-record';
+      panel.dataset.date = record.date;
+      panel.append(el('summary', `${formatDate(record.date)} · ${record.actor}`));
+      if (record.note) panel.append(el('p', record.note));
+      showLines(panel, record.lines);
+      if (model.canWrite) {
+        const edit = el('button', 'Corregir conteo');
+        edit.type = 'button';
+        edit.onclick = () => {
+          const cancel = el('button', 'Volver al historial');
+          cancel.type = 'button';
+          cancel.onclick = () => {
+            if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+            dirty = false;
+            pending = null;
+            message();
+            render();
+          };
+          for (const other of host.querySelectorAll('details')) other.hidden = other !== panel;
+          panel.replaceChildren(el('summary', formatDate(record.date)), countForm(record, record.date), cancel);
+          panel.open = true;
+        };
+        panel.append(edit);
+      }
+      host.append(panel);
+    }
+  }
+
+  async function load() {
+    message('Cargando…');
+    model = await api(endpoint);
+    message();
+    render();
+  }
+
+  window.addEventListener('beforeunload', event => {
+    if (dirty || busy) { event.preventDefault(); event.returnValue = ''; }
+  });
+  load().catch(error => {
+    message(error.status === 401 ? '' : error.message);
+    if (error.status === 401) login(host, load, error => message(error.message));
+  });
+})();

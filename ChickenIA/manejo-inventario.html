@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Poppins:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/manejo-inventario.css">
+  <script defer src="/js/cedis.js"></script>
+  <script defer src="/js/manejo-inventario.js"></script>
 </head>
 <body class="home-page">
   <div class="home-screen">
@@ -23,9 +26,36 @@
         </div>
       </div>
     </header>
-    <main class="home-content">
-      <h1>Manejo de inventario</h1>
-      <a class="home-history" href="/">Volver a Inicio</a>
+    <main class="home-content inventory-home">
+      <h1 id="inventory-title">Manejo de inventario</h1>
+      <div id="inventory-cards">
+        <details class="inventory-card">
+          <summary class="home-history">PEDIDOS</summary>
+          <div class="inventory-card-links">
+            <a href="/rastro.html?desde=inventario">Pedido a CEDIS · Vegetales</a>
+            <a href="/rastro.html?view=rastro&amp;desde=inventario">Pedido a CEDIS · Proteínas</a>
+          </div>
+        </details>
+        <details class="inventory-card">
+          <summary class="home-history">RECEPCIÓN</summary>
+          <div class="inventory-card-links">
+            <a href="?recepcion=vegetales">Recepción de vegetales</a>
+            <a href="?recepcion=proteinas">Recepción de CEDIS · Proteínas</a>
+          </div>
+        </details>
+        <details class="inventory-card">
+          <summary class="home-history">INVENTARIO</summary>
+          <div class="inventory-card-links">
+            <a href="?almacen=cedis&amp;inventario=proteinas">CEDIS · Proteínas</a>
+            <a href="?almacen=cedis&amp;inventario=vegetales">CEDIS · Vegetales</a>
+            <a href="?almacen=sucursal&amp;inventario=proteinas">Sucursal · Proteínas</a>
+            <a href="?almacen=sucursal&amp;inventario=vegetales">Sucursal · Vegetales</a>
+          </div>
+        </details>
+      </div>
+      <p id="inventory-status" role="status" aria-live="polite" hidden></p>
+      <div id="inventory-content" hidden></div>
+      <a id="inventory-back" class="home-history" href="/">Volver a Inicio</a>
     </main>
   </div>
 </body>

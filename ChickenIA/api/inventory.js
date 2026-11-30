@@ -3,7 +3,7 @@ const { production } = require('../lib/inventory-store');
 const auth = require('../lib/inventory-auth');
 const { roles, OPENING_TASKS, today, InventoryError } = require('../lib/inventory-domain');
 
-function createHandler(getRepository = production, queryOverride, proteinStore = require('../lib/protein-orders-sheets').createStore(), vegetableStore = require('../lib/protein-orders-sheets').createStore(undefined,{kind:'vegetables'})) {
+function createHandler(getRepository = production, queryOverride, proteinStore = require('../lib/protein-orders-sheets').createStore(), vegetableStore = require('../lib/protein-orders-sheets').createStore(undefined,{kind:'vegetables'}), physicalStore = require('../lib/physical-inventory-sheets').createStore) {
   let migrated;
   return async (req, res) => {
     if(String(req.query?.action||'').startsWith('paper-'))return require('../lib/production-paper-handler')(req,res,queryOverride);
@@ -35,6 +35,15 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
       }
       const user = auth.authenticate(req);
       if(req.method==='GET'&&action==='session')return res.status(200).json({user});
+      if (action === 'physical-inventory') {
+        if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);
+        if (req.method === 'POST' && !req.headers.origin) throw new InventoryError('Origen no permitido.',403);
+        const test = req.query.test === '1';
+        if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
+        const body = req.method === 'POST' ? (req.body || {}) : undefined;
+        const result = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, today(new Date()), user, body);
+        return res.status(200).json({ ...result, canWrite: user.role === 'manager' });
+      }
       if (action === 'rastro-chat') {
         if (req.method !== 'POST') throw new InventoryError('Usa el chat de ChickenIA.',405);
         if (user.role !== 'manager') throw new InventoryError('Sin acceso al chat de Rastro.',403);
