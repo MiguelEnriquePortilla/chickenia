@@ -16,11 +16,13 @@
  if(fromInventory){
   const page=document.querySelector('main');
   delete document.body.dataset.sharedStandalone;
-  document.body.classList.add('home-page');
-  const homeStyle=document.createElement('link');
-  homeStyle.rel='stylesheet';
-  homeStyle.href='/css/home.css';
-  document.head.append(homeStyle);
+  document.body.classList.add('home-page','inventory-section-page');
+  for(const stylesheet of ['home','supervision-workspace','manejo-inventario']){
+   const style=document.createElement('link');
+   style.rel='stylesheet';
+   style.href='/css/'+stylesheet+'.css';
+   document.head.append(style);
+  }
   const shell=document.createElement('div');
   shell.className='home-screen';
   const header=document.createElement('header');
@@ -29,9 +31,19 @@
   page.before(shell);
   shell.append(header,page);
   page.classList.add('orders-supplier-mode','home-content');
-  page.querySelector('h1').textContent=supplierLabel(supplier);
+  const intro=page.querySelector('header');
+  intro.className='inventory-section-intro';
+  intro.dataset.areaTone='ayudante_general';
+  intro.querySelector('h1').textContent=supplierLabel(supplier);
+  const section=intro.querySelector('p');
+  section.className='inventory-section-direction';
+  section.textContent='Lista de compras';
+  const art=document.createElement('span');
+  art.className='inventory-card-art';
+  art.setAttribute('aria-hidden','true');
+  art.innerHTML='<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 38h64l-6 36a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7zM29 38l12-21M67 38L55 17M37 53v13M48 53v13M59 53v13"/></svg>';
+  intro.append(art);
   document.title=supplierLabel(supplier)+' · Lista de compras | Chicken ChicanIA';
-  page.querySelector('header p').hidden=true;
   $('suppliers').hidden=true;
   const back=document.createElement('a');
   back.className='orders-return';
