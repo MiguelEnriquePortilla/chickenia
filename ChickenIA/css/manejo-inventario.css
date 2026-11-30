@@ -81,3 +81,50 @@
 .inventory-home .inventory-unit { display: block; color: var(--home-muted); }
 #inventory-status { margin-top: 16px; }
 #inventory-content > p { margin-block: 12px; }
+
+.home-screen .vegetable-order-back { text-align: right; line-height: 1.3; }
+.vegetable-order-direction { margin: 0 0 20px; }
+.vegetable-order-picker { margin-bottom: 14px; }
+.vegetable-order-picker > summary { font-size: 1rem; }
+.vegetable-order-picker .inventory-card-links button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding-inline: 0;
+  background: transparent;
+  text-align: left;
+}
+.vegetable-order-picker .inventory-card-links button:not([hidden]) ~ button { border-top: 1px solid var(--home-line); }
+.vegetable-order-lines { margin-block: 0 4px; list-style: none; }
+.vegetable-order .inventory-row:has(.vegetable-order-quantity) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.vegetable-order-quantity { display: flex; align-items: center; gap: 6px; }
+.vegetable-order .vegetable-order-quantity input[type="number"] {
+  width: 5.5rem;
+  max-width: none;
+  min-height: 44px;
+  appearance: textfield;
+}
+.vegetable-order-quantity input::-webkit-inner-spin-button,
+.vegetable-order-quantity input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.vegetable-order button.vegetable-order-remove { padding-inline: 0; border: 0; background: none; color: var(--home-muted); }
+.vegetable-order button.vegetable-order-save {
+  width: 100%;
+  border-color: #17213e;
+  background: #17213e;
+  color: #fff;
+  font-weight: 600;
+}
+[data-theme="dark"] .vegetable-order button.vegetable-order-save { border-color: #8a94af; }
+.vegetable-order-status { margin: 8px 0 0; }
+.vegetable-order-status:empty { margin: 0; }
+#vegetable-order-new, #vegetable-order-reload { margin-top: 14px; }
+#vegetable-order-auth select { display: block; margin-top: 6px; }
+@media (max-width: 380px) {
+  .vegetable-order .inventory-row { gap: 8px; }
+  .vegetable-order-lines { padding-inline: 12px; }
+  .vegetable-order .vegetable-order-quantity input[type="number"] { width: 4.5rem; }
+}

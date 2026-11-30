@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#17213E">
+  <title>Pedido a CEDIS · Vegetales | Chicken ChicanIA</title>
+  <script src="/js/theme-init.js"></script>
+  <link rel="icon" href="/icons/chicania-launch-32.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Poppins:wght@400;500;600;700&amp;display=swap">
+  <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/manejo-inventario.css">
+  <script defer src="/js/cedis.js"></script>
+  <script defer src="/js/pedido-cedis-vegetales.js"></script>
+</head>
+<body class="home-page">
+  <div class="home-screen">
+    <header class="home-header daily-header">
+      <div class="home-brand">
+        <img src="/icons/sello-2026.png" width="42" height="42" alt="">
+        <div class="chicania-wordmark">
+          <span>Chicken Chican<strong class="brand-ia">IA</strong></span>
+          <span class="chicania-credit">powered by <strong>fudiGPT</strong></span>
+        </div>
+      </div>
+      <a class="inventory-back-link vegetable-order-back" href="/manejo-inventario.html">Manejo de inventario</a>
+    </header>
+    <main class="home-content inventory-home vegetable-order">
+      <h1>Pedido a CEDIS · Vegetales</h1>
+      <p class="home-date"><time id="vegetable-order-date" hidden></time></p>
+      <p class="vegetable-order-direction">Sucursal solicita a CEDIS</p>
+      <div id="vegetable-order-auth" hidden></div>
+      <form id="vegetable-order-form" hidden>
+        <fieldset id="vegetable-order-fields" aria-label="Vegetales del pedido">
+          <details id="vegetable-order-picker" class="inventory-card vegetable-order-picker">
+            <summary class="home-history">Agregar vegetal</summary>
+            <div id="vegetable-order-catalog" class="inventory-card-links"></div>
+          </details>
+          <ul id="vegetable-order-lines" class="inventory-record vegetable-order-lines" hidden></ul>
+        </fieldset>
+        <button id="vegetable-order-save" class="vegetable-order-save" type="submit" disabled>Guardar pedido</button>
+      </form>
+      <div id="vegetable-order-result" hidden>
+        <ul id="vegetable-order-saved" class="inventory-record vegetable-order-lines" aria-label="Vegetales guardados"></ul>
+        <button id="vegetable-order-new" type="button">Nuevo pedido</button>
+      </div>
+      <p id="vegetable-order-status" class="vegetable-order-status" role="status">Cargando pedido…</p>
+      <button id="vegetable-order-reload" type="button" hidden>Reintentar carga</button>
+    </main>
+  </div>
+</body>
+</html>
