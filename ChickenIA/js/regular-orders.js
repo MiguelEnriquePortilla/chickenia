@@ -1,13 +1,28 @@
 "use strict";
 (()=>{
  const $=id=>document.getElementById(id),data=window.RegularOrdersData,key='chickenia_orders_2026_v1';
- let supplier='SAMS',draft={},preview=false,inventory,busy=false,pending;
+ const params=new URLSearchParams(location.search);
+ const fromInventory=params.get('desde')==='inventario';
+ const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL']]);
+ let supplier=fromInventory?(suppliersByLink.get(params.get('proveedor'))||'SAMS'):'SAMS',draft={},preview=false,inventory,busy=false,pending;
  const integration=window.ChicanitoStock;
  const itemId=i=>supplier+':'+i;
- const existence=i=>inventory?.cedis[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
+ const existence=i=>inventory?.cedis?.[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
  const supplierHost=$('supplier-orders');
+ const endpoint=fromInventory?'supplier-orders':'cedis';
+ const supplierLabel=name=>name==='CENTRAL DE ABASTOS'?'Cuautla / Central de Abastos':(fromInventory&&name==='SAMS'?'Sam’s':name);
+ if(fromInventory){
+  const page=document.querySelector('main');
+  page.classList.add('orders-supplier-mode');
+  const back=document.createElement('a');
+  back.className='orders-return';
+  back.href='/manejo-inventario.html';
+  back.textContent='Volver a Manejo de inventario';
+  page.prepend(back);
+  document.querySelector('.orders-hint').hidden=true;
+ }
  async function loadInventory(){
-  inventory=await integration.api('cedis');
+  inventory=await integration.api(endpoint);
   render();
  }
  async function saveOrder(body){
@@ -15,26 +30,55 @@
   busy=true;
   const serialized=JSON.stringify(body);
   if(pending?.serialized!==serialized)pending={serialized,id:crypto.randomUUID()};
+  if(fromInventory){$('editor').inert=true;$('note').disabled=true;}
   try {
-   inventory=await integration.api('cedis',{...body,revision:inventory.revision,requestId:pending.id});
+   inventory=await integration.api(endpoint,{...body,...(fromInventory?{}:{revision:inventory.revision}),requestId:pending.id});
    pending=null;
-   if(body.action==='purchase'){
+   if(fromInventory||body.action==='purchase'){
     for(const [index] of rows().entries())delete current()[index];
     delete current().note;save();
    }
    render();
-   status(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.');
+   status(fromInventory?'Pedido guardado.':(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
   } catch(error){status(error.message);if(error.status===409)await loadInventory().catch(()=>{});}
-  finally{busy=false;renderOrders();}
+  finally{
+   busy=false;
+   if(fromInventory){$('editor').inert=false;$('note').disabled=false;}
+   renderOrders();
+  }
  }
  function renderOrders(){
   if(!inventory || !supplierHost)return;
   const {el,orderPanel}=integration;
   const button=el('button','Guardar pedido');
   button.type='button';
-  button.disabled=busy||!selected().length;
+  button.disabled=busy||!selected().length||(fromInventory&&!inventory.canWrite);
   button.id='save-supplier-order';
-  button.onclick=()=>{button.disabled=true;saveOrder({action:'purchase',supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
+  button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
+  if(fromInventory){
+   supplierHost.replaceChildren();
+   if(inventory.canWrite)supplierHost.append(button);
+   const orders=inventory.orders.filter(order=>order.supplier===supplier);
+   if(!orders.length)return;
+   const saved=el('details');
+   saved.className='orders-saved';
+   saved.append(el('summary','Pedidos guardados'));
+   for(const order of orders){
+    const panel=el('details');
+    panel.append(el('summary',`${order.date} · ${order.actor}`));
+    for(const line of order.lines)panel.append(el('p',`${line.qty} ${line.unit} · ${line.name}`));
+    if(order.note)panel.append(el('p',order.note));
+    const formatDate=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'long',timeZone:'UTC'});
+    const savedDate=formatDate.format(new Date(order.date+'T12:00:00Z'));
+    const copyButton=el('button','Copiar pedido guardado');
+    copyButton.type='button';
+    copyButton.onclick=()=>copy(supplierText(order.supplier,order.lines,order.note,savedDate));
+    panel.append(copyButton);
+    saved.append(panel);
+   }
+   supplierHost.append(saved);
+   return;
+  }
   supplierHost.replaceChildren(button,el('h2','Pedidos guardados'));
   for(const order of inventory.orders.filter(order=>order.type==='purchase'&&order.supplier===supplier)){
    supplierHost.append(orderPanel(order,inventory.catalog,saveOrder,()=>{}));
@@ -102,12 +146,16 @@
  const quantity=v=>{const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>0&&n<=1000000?n:null;};
  const selected=()=>rows().map((row,i)=>({row,index:i,qty:quantity(current()[i]),existing:existence(i)})).filter(x=>x.qty!==null);
  const date=()=>new Date().toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'long'}).replace(/de (\p{L})/u,(_,letter)=>'de '+letter.toUpperCase());
- function text(){return ['🛒 *LISTA DE PEDIDOS*','📦 *'+supplier+'*','📅 '+date(),'',...selected().map(({row,qty,existing})=>`• *${qty}${row[1]?" "+row[1]:""}* - ${row[0]}\n  Existencia: ${existing===null?"sin conteo":existing+(row[1]?" "+row[1]:"")}`),...(current().note?['','📝 *Nota:* '+current().note]:[])].join('\n');}
+ function supplierText(name,lines,note,orderDate){return ['🛒 *LISTA DE PEDIDOS*','📦 *'+supplierLabel(name)+'*','📅 '+orderDate,'',...lines.map(({name,qty,unit})=>`• *${qty} ${unit}* - ${name}`),...(note?['','📝 *Nota:* '+note]:[])].join('\n');}
+ function text(){
+  if(fromInventory)return supplierText(supplier,selected().map(({row,qty})=>({name:row[0],unit:row[1],qty})),current().note,date());
+  return ['🛒 *LISTA DE PEDIDOS*','📦 *'+supplier+'*','📅 '+date(),'',...selected().map(({row,qty,existing})=>`• *${qty}${row[1]?" "+row[1]:""}* - ${row[0]}\n  Existencia: ${existing===null?"sin conteo":existing+(row[1]?" "+row[1]:"")}`),...(current().note?['','📝 *Nota:* '+current().note]:[])].join('\n');
+ }
  function update(){const count=selected().length;if($('save-supplier-order'))$('save-supplier-order').disabled=busy||!count;for(const id of ['copy','share','whatsapp'])$(id).disabled=!count;$('capture-title').textContent='LISTA DE PEDIDOS · '+supplier;$('capture-date').textContent=date();$('capture-lines').replaceChildren();for(const {row,qty} of selected()){const p=document.createElement('p');p.textContent=`${qty}${row[1]?" "+row[1]:""} · ${row[0]}`;$('capture-lines').append(p);}if(!count)$('capture-lines').textContent='Escribe cantidades para preparar el pedido.';$('capture-note').textContent=current().note?'Nota: '+current().note:'';}
  function render(){
-  $('suppliers').replaceChildren();for(const name of Object.keys(data.suppliers)){const b=document.createElement('button');b.type='button';b.textContent=name==='CENTRAL DE ABASTOS'?'Cuautla / Central de Abastos':name;if(name===supplier)b.setAttribute('aria-current','page');b.onclick=()=>{if(busy)return;supplier=name;$('product-search').value='';status('');$('manual-copy').hidden=true;render();};$('suppliers').append(b);}
+  $('suppliers').replaceChildren();for(const name of Object.keys(data.suppliers)){const b=document.createElement('button');b.type='button';b.textContent=supplierLabel(name);if(name===supplier)b.setAttribute('aria-current','page');b.onclick=()=>{if(busy)return;supplier=name;$('product-search').value='';status('');$('manual-copy').hidden=true;render();};$('suppliers').append(b);}
   $('products').replaceChildren();rows().forEach((row,i)=>{if(supplier==='PEREGRINA'&&i===data.suppliers.PEREGRINA.length){const h=document.createElement('h2');h.textContent='Harina para crujiente · pedido especial';$('products').append(h);}
-   const label=document.createElement('div');label.className='orders-row';label.dataset.index=i;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step='any';input.inputMode='decimal';input.placeholder='—';input.value=stockQuantity(current()[i])===null?'':current()[i];input.setAttribute('aria-label','Cantidad de '+row[0]+(row[1]?' en '+row[1]:''));input.oninput=()=>{current()[i]=input.value;save();update();};input.addEventListener('blur',applyFilters);input.className='order-quantity';const requested=document.createElement('label');requested.className='orders-field';const requestedTitle=document.createElement('span');requestedTitle.textContent='A pedir';requested.append(requestedTitle,input);const existing=document.createElement('label');existing.className='orders-field';const existingTitle=document.createElement('span');existingTitle.textContent='Existencia';const existingInput=document.createElement('input');existingInput.className='order-stock';existingInput.type='number';existingInput.min='0';existingInput.max='1000000';existingInput.step='any';existingInput.inputMode='decimal';existingInput.placeholder='?';existingInput.value=existence(i)??'';existingInput.readOnly=true;existingInput.setAttribute('aria-label','Existencia de '+row[0]+(row[1]?' en '+row[1]:''));existing.append(existingTitle,existingInput);const desc=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row[0];detail.textContent=row[1];desc.append(title);if(row[1])desc.append(detail);desc.className='orders-product';label.append(requested,desc,existing);$('products').append(label);});
+   const label=document.createElement('div');label.className='orders-row';label.dataset.index=i;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step='any';input.inputMode='decimal';input.placeholder='—';input.value=stockQuantity(current()[i])===null?'':current()[i];input.setAttribute('aria-label','Cantidad de '+row[0]+(row[1]?' en '+row[1]:''));input.oninput=()=>{current()[i]=input.value;save();update();};input.addEventListener('blur',applyFilters);input.className='order-quantity';const requested=document.createElement('label');requested.className='orders-field';const requestedTitle=document.createElement('span');requestedTitle.textContent='A pedir';requested.append(requestedTitle,input);const existing=document.createElement('label');existing.className='orders-field';const existingTitle=document.createElement('span');existingTitle.textContent='Existencia';const existingInput=document.createElement('input');existingInput.className='order-stock';existingInput.type='number';existingInput.min='0';existingInput.max='1000000';existingInput.step='any';existingInput.inputMode='decimal';existingInput.placeholder='?';existingInput.value=existence(i)??'';existingInput.readOnly=true;existingInput.setAttribute('aria-label','Existencia de '+row[0]+(row[1]?' en '+row[1]:''));existing.append(existingTitle,existingInput);const desc=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row[0];detail.textContent=row[1];desc.append(title);if(row[1])desc.append(detail);desc.className='orders-product';label.append(requested,desc);if(!fromInventory)label.append(existing);$('products').append(label);});
   $('note').value=current().note||'';update();applyFilters();renderOrders();
  }
  const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -116,8 +164,8 @@
  $('note').oninput=()=>{current().note=$('note').value;save();update();};
  $('clear').onclick=()=>{if(!confirm('¿Limpiar las cantidades y la nota de '+supplier+'?'))return;const retainedStock={...stock()};draft[supplier]={stock:retainedStock};save();render();status('Pedido limpio. Las existencias se conservaron.');};
  $('preview').onclick=()=>{preview=!preview;$('editor').classList.toggle('orders-preview',preview);$('products').hidden=preview;document.querySelector('.orders-filters').hidden=preview;$('orders-results').hidden=preview;$('clear').hidden=preview;$('capture').hidden=!preview;document.querySelector('main').classList.toggle('capture-mode',preview);$('preview').textContent=preview?'Volver a editar':'Ver pedido para captura';update();};
- async function copy(){try{await navigator.clipboard.writeText(text());status('Pedido copiado. Pégalo en el chat de WhatsApp.');}catch{$('manual-copy').hidden=false;$('order-text').value=text();$('order-text').focus();$('order-text').select();status('Selecciona y copia el texto del pedido.');}}
- $('copy').onclick=copy;
+ async function copy(value=text()){try{await navigator.clipboard.writeText(value);status('Pedido copiado. Pégalo en el chat de WhatsApp.');}catch{$('manual-copy').hidden=false;$('order-text').value=value;$('order-text').focus();$('order-text').select();status('Selecciona y copia el texto del pedido.');}}
+ $('copy').onclick=()=>copy();
  $('share').onclick=async()=>{if(!navigator.share){await copy();return;}try{await navigator.share({title:'LISTA DE PEDIDOS · '+supplier,text:text()});status('Pedido compartido con la aplicación elegida.');}catch(e){if(e.name!=='AbortError')await copy();}};
  $('whatsapp').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(text()),'_blank','noopener,noreferrer');
  render();

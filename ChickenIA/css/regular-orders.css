@@ -29,3 +29,17 @@
 .orders-actions button{flex:1 1 160px;min-width:0;font-size:16px;padding:12px}
 .orders-tools button{font-size:16px;padding:12px}
 @media(max-width:480px){.orders-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:20px 0}.orders-product{grid-row:1;grid-column:1/-1}.orders-field{grid-row:2}.orders-product small{font-size:14px}.orders-field>span{text-align:left}.orders-row input{text-align:left;padding:10px 12px}.orders-tools{display:grid;grid-template-columns:1fr}.orders-actions{display:flex}.orders-actions button{flex-basis:100%}}
+
+.orders-supplier-mode .orders-row { grid-template-columns: minmax(66px,90px) minmax(0,1fr); }
+.orders-supplier-mode .orders-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--gray,#626671);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-underline-offset: .23em;
+}
+.orders-saved { margin-block: 14px; }
+.orders-saved summary { padding-block: 12px; cursor: pointer; }
+.orders-saved > details { margin-left: 12px; }
