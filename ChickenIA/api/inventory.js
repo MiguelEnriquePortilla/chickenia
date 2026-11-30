@@ -86,9 +86,11 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
       if (['cedis-proteins','cedis-vegetables','cedis'].includes(action)) {
         if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);
         const body = req.method === 'POST' ? req.body : null;
-        const vegetables = require('../lib/cedis-inventory').catalog.filter(item=>item.branch==='Vegetales');
+        const products = require('../lib/cedis-inventory').catalog;
+        const vegetables = products.filter(item=>item.branch==='Vegetales');
+        const proteins = products.filter(item=>item.branch==='Proteínas');
         const vegetableIds = new Set(vegetables.map(item=>item.id));
-        const proteinIds = new Set(['MERPOL:0','MERPOL:1']);
+        const proteinIds = new Set(proteins.map(item=>item.id));
         const proteinLines = body?.lines?.filter(line=>proteinIds.has(line.id)) || [];
         const vegetableLines = body?.lines?.filter(line=>vegetableIds.has(line.id)) || [];
         const isOrder = body && ['request','request-delivered','dispatch','correct','amend-quantity'].includes(body.action);
@@ -104,9 +106,11 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           const kind=vegetableOrder?'vegetables':'proteins';
           const store=test?require('../lib/protein-orders-sheets').createStore(undefined,{test:true,kind}):vegetableOrder?vegetableStore:proteinStore;
           const state=body?await store.save({...body,revision:body.proteinRevision},user,day):await store.load();
-          const catalog=vegetableOrder?vegetables:require('../js/regular-orders-data').suppliers.MERPOL.map(([name],index)=>({id:'MERPOL:'+index,name,label:index?'POLLO CRUJIENTE':'POLLO ROSTIZADO',unit:'pollos',place:'Rastro',branch:'Prote\u00ednas'}));
+          const labels = { 'MERPOL:0': 'POLLO ROSTIZADO', 'MERPOL:1': 'POLLO CRUJIENTE' };
+          const catalog=vegetableOrder?vegetables:proteins.map(({id,name,unit,place,branch})=>({id,name,unit,place,branch,label:labels[id]||name}));
+          const units = new Map(catalog.map(({id,unit})=>[id,unit]));
           const start=new Date(day+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
-          return res.status(200).json({day,weekStart:start.toISOString().slice(0,10),catalog,orderCatalog:catalog,orders:state.orders,adjustments:state.adjustments.map(row=>({...row,id:row.product,unit:vegetableOrder?'kg':'pollos'})),counts:[],cedis:{},receivedPending:{},counted:{},branch:vegetableOrder?catalog:[],revision:0});
+          return res.status(200).json({day,weekStart:start.toISOString().slice(0,10),catalog,orderCatalog:catalog,orders:state.orders,adjustments:state.adjustments.map(row=>({...row,id:row.product,unit:units.get(row.product)??(vegetableOrder?'kg':'pollos')})),counts:[],cedis:{},receivedPending:{},counted:{},branch:vegetableOrder?catalog:[],revision:0});
         }
         const query = queryOverride || require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
         if(!queryOverride)query.paperStore=require('../lib/production-paper-sheets').configured();

@@ -26,7 +26,8 @@ module.exports = async function supplierPurchaseExcel(orders, input) {
   const rows = [headings.map(value => ({ value, fontWeight: 'bold' }))];
   for (const { id, name, qty } of order.lines) {
     const { unit, price } = values.get(id);
-    rows.push([name, qty, unit, { value: price, format: '0.00##' }, order.supplier, order.date]);
+    const posterName = id === 'CPIK:0' ? 'Costilla Kg' : name;
+    rows.push([posterName, qty, unit, { value: price, format: '0.00##' }, order.supplier, order.date]);
   }
   const supplier = order.supplier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const file = await writeExcelFile(rows, { sheet: 'Compra', columns: [42, 13, 16, 20, 25, 15].map(width => ({ width })) }).toBuffer();

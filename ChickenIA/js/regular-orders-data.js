@@ -4,6 +4,9 @@
       ["Pollo para Rostizado", "pollos", "", ""],
       ["Pollo para Crujiente", "pollos", "", ""]
     ],
+    "CPIK": [
+      ["Costilla", "kg", "", ""]
+    ],
     "SAMS": [
       [
         "Vinagre blanco",

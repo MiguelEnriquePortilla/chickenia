@@ -5,7 +5,8 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});}
 const lock=value=>createHash('sha256').update(value).digest('hex');
 function createStore(call=sheets,{test=false,kind='proteins'}={}){
  const vegetables=kind==='vegetables';
- const ids=new Set(vegetables?require('./cedis-inventory').catalog.filter(item=>item.branch==='Vegetales').map(item=>item.id):['MERPOL:0','MERPOL:1']);
+ const branch=vegetables?'Vegetales':'Proteínas';
+ const ids=new Set(require('./cedis-inventory').catalog.filter(item=>item.branch===branch).map(item=>item.id));
  const prefix=vegetables?'vegetable_order_v1':'protein_order_v1';
  const sheet=test?2602:vegetables?2604:2603;
  const tab=test?'Pruebas':vegetables?"'Pedidos Vegetales'":"'Pedidos Prote\u00ednas'";

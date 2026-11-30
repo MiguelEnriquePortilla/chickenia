@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),data=window.RegularOrdersData,key='chickenia_orders_2026_v1';
  const params=new URLSearchParams(location.search);
  const fromInventory=params.get('desde')==='inventario';
- const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL']]);
+ const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL'],['cpik','CPIK']]);
  let supplier=fromInventory?(suppliersByLink.get(params.get('proveedor'))||'SAMS'):'SAMS',draft={},preview=false,inventory,busy=false,pending;
  const integration=window.ChicanitoStock;
  const itemId=i=>supplier+':'+i;
@@ -37,7 +37,7 @@
   intro.querySelector('h1').textContent=supplierLabel(supplier);
   const section=intro.querySelector('p');
   section.className='inventory-section-direction';
-  section.textContent='Lista de compras';
+  section.textContent=supplier==='CPIK'?'Lista de compras · Destino: CEDIS · Proteínas':'Lista de compras';
   const art=document.createElement('span');
   art.className='inventory-card-art';
   art.setAttribute('aria-hidden','true');
