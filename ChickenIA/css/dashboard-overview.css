@@ -2,31 +2,40 @@
   display: grid;
   gap: 16px;
 }
-.overview-attention {
-  padding: 18px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-inline-start: 4px solid #ad2637;
-  border-radius: 16px;
-}
-.overview-attention ul { margin: 0; padding-inline-start: 20px; }
-.overview-attention li + li { margin-top: 6px; }
 .overview-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
 }
-.overview-cards > a {
-  min-height: 142px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--tile-bg);
-  color: var(--tile-ink);
-  text-decoration: none;
+.dashboard-feed .overview-card {
+  overflow: clip;
+  padding: 0;
+  margin: 0;
+  border-radius: 20px;
 }
-.dashboard-feed .overview-cards h2 { font-size: 19px; line-height: 1.2; color: inherit; }
-.overview-cards p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
-.overview-cards > a:is(:hover,:focus-visible) { outline: 2px solid var(--tile-ink); outline-offset: -2px; }
+.dashboard-feed .overview-card > summary {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 148px;
+  padding: 20px;
+  background: radial-gradient(ellipse at bottom right, var(--tile-base), transparent 70%), var(--tile-bg);
+  color: var(--tile-ink);
+}
+.dashboard-feed .overview-card > summary::after,
+.dashboard-feed .overview-card > summary > .section-state { display: none; }
+.dashboard-feed .overview-card > summary:is(:hover,:focus-visible) {
+  outline: 2px solid var(--tile-ink);
+  outline-offset: -2px;
+}
+.overview-title { font-size: clamp(1.2rem, 2.8vw, 1.8rem); line-height: 1.15; }
+.overview-status { font-size: .94rem; font-weight: 500; }
+.overview-cards > details[open] { grid-column: 1 / -1; }
+.dashboard-feed .overview-card[open] > summary { min-height: 0; }
+.dashboard-feed .overview-card > :not(summary) { margin: 16px; }
+.dashboard-feed .overview-card > section { margin: 16px !important; }
+.dashboard-feed .overview-archive > summary { min-height: 0; }
 .overview-share {
   justify-self: start;
   min-height: 44px;
@@ -49,5 +58,5 @@
 #overview-inventory-detail a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
 @media (max-width: 620px) {
   .overview-cards, #overview-inventory-detail { grid-template-columns: minmax(0, 1fr); }
-  .overview-cards > a { min-height: 84px; }
+  .dashboard-feed .overview-card > summary { min-height: 0; }
 }

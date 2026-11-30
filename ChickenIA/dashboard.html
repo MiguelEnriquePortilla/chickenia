@@ -81,46 +81,38 @@
 <div id="area-status-bar" class="area-status-bar" style="display:none;"></div>
 
 <main class="dashboard-grid">
-  <section class="dashboard-overview" aria-label="Portada operativa">
-    <section class="overview-attention" aria-labelledby="overview-attention-title">
-      <h2 id="overview-attention-title">Requiere atención</h2>
-      <ul id="overview-attention" aria-live="polite"><li>Consultando reportes…</li></ul>
-    </section>
+  <section class="dashboard-overview" aria-label="Resumen operativo">
     <div class="overview-cards">
-      <a href="#resumen-evaluation" data-area-tone="cocina">
-        <h2>Supervisión</h2>
-        <p id="overview-supervision">Consultando…</p>
-      </a>
-      <a href="#resumen-production" data-area-tone="rosticero">
-        <h2>Producción</h2>
-        <p id="overview-production">Consultando…</p>
-      </a>
-      <a href="#resumen-inventario-operativo" data-area-tone="rastro">
-        <h2>Inventario y pedidos</h2>
-        <p id="overview-inventory">Consultando…</p>
-      </a>
+      <details class="summary-section overview-card" id="resumen-evaluation" data-area-tone="cocina">
+        <summary><span class="overview-title">Supervisi&oacute;n</span><span class="overview-status" id="overview-supervision">Consultando&hellip;</span></summary>
+        <section id="equipo-weekly" aria-label="Evaluaci&oacute;n semanal del equipo"><p>Cargando evaluaci&oacute;n del equipo&hellip;</p></section>
+        <section id="checklist-timeline" data-view="dashboard" aria-label="Gr&aacute;fico de cortes por &aacute;rea"><p>Cargando cortes del checklist&hellip;</p></section>
+        <section class="card" id="areas-card">
+          <button type="button" id="areas-toggle" class="movements-toggle" aria-expanded="false">
+            <h2>Actividades verificadas por área</h2>
+            <span class="section-toggle-label" aria-hidden="true">+</span>
+          </button>
+          <div id="areas" inert></div>
+        </section>
+      </details>
+      <details class="summary-section overview-card" id="resumen-production" data-area-tone="rosticero">
+        <summary><span class="overview-title">Producci&oacute;n</span><span class="overview-status" id="overview-production">Consultando&hellip;</span></summary>
+        <section id="daily-captures" aria-label="Producci&oacute;n"></section>
+      </details>
+      <details class="summary-section overview-card" id="resumen-inventario-operativo" data-area-tone="rastro">
+        <summary><span class="overview-title">Inventario y pedidos</span><span class="overview-status" id="overview-inventory">Consultando&hellip;</span></summary>
+        <section id="overview-inventory-detail"></section>
+      </details>
     </div>
-    <button id="overview-share" class="overview-share" type="button" disabled>Compartir resumen del día</button>
-  </section>
-  <details class="summary-section" id="resumen-evaluation"><summary>Evaluaciones</summary><div class="summary-section-tools"><button type="button" data-summary-report="evaluation" disabled>Compartir por WhatsApp</button></div><section id="equipo-weekly" aria-label="Evaluación semanal del equipo"><p>Cargando evaluación del equipo…</p></section></details>
-  <link rel="stylesheet" href="/css/equipo-weekly.css">
-  <section id="checklist-timeline" data-view="dashboard" aria-label="Gráfico de cortes por área"><p>Cargando cortes del checklist…</p></section>
-  <link rel="stylesheet" href="/css/checklist-timeline.css">
-  <details class="summary-section" id="resumen-production" ><summary>Producción</summary><div class="summary-section-tools"><button type="button" data-summary-report="production" disabled>Compartir por WhatsApp</button></div><section id="daily-captures" aria-label="Producción"></section></details>
-  <details class="summary-section" id="resumen-inventario-operativo"><summary>Inventario y pedidos</summary><section id="overview-inventory-detail"></section></details>
-  <details class="summary-section" id="resumen-informes-anteriores">
-    <summary>Reportes anteriores</summary>
+  <details class="summary-section overview-card overview-archive" data-area-tone="ayudante_general" id="resumen-informes-anteriores">
+    <summary><span class="overview-title">Reportes anteriores</span></summary>
     <details class="summary-section" id="resumen-proteins"><summary>Proteínas</summary><div class="summary-section-tools"><button type="button" data-summary-report="proteins" disabled>Compartir por WhatsApp</button></div><section id="protein-overview" aria-label="Inventario de Proteínas" hidden></section></details>
     <details class="summary-section" id="resumen-cedis"><summary>Pedido a CEDIS</summary><div class="summary-section-tools"><button type="button" data-summary-report="cedis" disabled>Compartir por WhatsApp</button></div><section id="rastro-overview" aria-label="Histórico de Pedido a CEDIS" hidden></section></details>
   </details>
-    <section class="card" id="areas-card">
-    <button type="button" id="areas-toggle" class="movements-toggle" aria-expanded="false">
-      <h2>Actividades verificadas por área</h2>
-      <span class="section-toggle-label" aria-hidden="true">+</span>
-    </button>
-    <div id="areas" inert></div>
+    <button id="overview-share" class="overview-share" type="button" disabled>Compartir resumen del d&iacute;a</button>
   </section>
-
+  <link rel="stylesheet" href="/css/equipo-weekly.css">
+  <link rel="stylesheet" href="/css/checklist-timeline.css">
 </main>
 </div>
 

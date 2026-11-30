@@ -4,7 +4,6 @@
   const { api, el, orderTotals } = window.ChicanitoStock;
   const byId = id => document.getElementById(id);
   const share = byId('overview-share');
-  const attention = byId('overview-attention');
   const detail = byId('overview-inventory-detail');
   const number = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const shortDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
@@ -143,7 +142,6 @@
     const request = ++revision;
     share.disabled = true;
     report = null;
-    attention.replaceChildren(el('li', 'Consultando reportes…'));
     detail.replaceChildren(el('p', 'Consultando inventario…'));
     for (const id of ['overview-supervision', 'overview-production', 'overview-inventory']) byId(id).textContent = 'Consultando…';
     const [checks, productionData, records] = await Promise.all([
@@ -152,18 +150,25 @@
       Promise.all(sections.map(section => inventorySection(section, day))),
     ]);
     if (request !== revision) return;
-    const flags = [];
-    const checksText = supervision(checks, day, flags);
-    const productionText = production(productionData, flags);
-    const inventory = renderInventory(records, flags);
-    byId('overview-supervision').textContent = checksText;
-    byId('overview-production').textContent = productionText;
-    byId('overview-inventory').textContent = inventory.summary;
+    const supervisionFlags = [];
+    const productionFlags = [];
+    const inventoryFlags = [];
+    const checksText = supervision(checks, day, supervisionFlags);
+    const productionText = production(productionData, productionFlags);
+    const inventory = renderInventory(records, inventoryFlags);
+    const status = (text, detail) => detail ? text + ' \u00b7 ' + detail : text;
+    const supervisionPending = supervisionFlags.filter(text => !text.endsWith('datos no disponibles.'))
+      .map(text => text.replace(/^Supervisi\u00f3n: /, '').replace(/\.$/, ''));
+    byId('overview-supervision').textContent = status(checksText, supervisionPending.join(' \u00b7 '));
+    byId('overview-production').textContent = status(productionText,
+      productionData?.production?.revision && productionFlags.map(text => text.replace(/^Producci\u00f3n: /, '').replace(/\.$/, '')).join(' \u00b7 '));
+    byId('overview-inventory').textContent = status(inventory.summary, inventoryFlags.length
+      ? inventoryFlags.length + (inventoryFlags.length === 1 ? ' observaci\u00f3n' : ' observaciones') : '');
+    const flags = [...supervisionFlags, ...productionFlags, ...inventoryFlags];
     const priorities = flags.length ? flags : ['Sin pendientes detectados en los reportes consultados.'];
-    attention.replaceChildren(...priorities.map(text => el('li', text)));
     report = {
       date: day,
-      text: ['Resumen del día · Chicken ChicanIA', day, '', 'Requiere atención', ...priorities.map(text => '• ' + text),
+      text: ['Resumen del día · Chicken ChicanIA', day, '', 'Pendientes del día', ...priorities.map(text => '• ' + text),
         '', 'Supervisión: ' + checksText, 'Producción: ' + productionText, '', 'Inventario y pedidos', ...inventory.text].join('\n'),
     };
     share.disabled = false;
@@ -172,9 +177,6 @@
   share.onclick = () => {
     if (report) window.DashboardReports?.shareOverview(report);
   };
-  for (const card of document.querySelectorAll('.overview-cards > a')) {
-    card.addEventListener('click', () => { byId(card.hash.slice(1)).open = true; });
-  }
   const date = byId('date-input');
   date.addEventListener('change', () => load(date.value));
   window.DashboardOverview = { load };
