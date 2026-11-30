@@ -27,17 +27,15 @@
   back.href = '/manejo-inventario.html';
   back.textContent = 'Volver';
   back.setAttribute('aria-label', 'Volver a Manejo de inventario');
-  if (receiptMode) {
-    document.body.classList.add('inventory-section-page');
-    const intro = el('div');
-    intro.className = 'inventory-section-intro';
-    intro.dataset.areaTone = 'cocina';
-    const direction = el('p', 'De CEDIS a Sucursal');
-    direction.className = 'inventory-section-direction';
-    const art = document.querySelector('#inventory-cards [data-area-tone="cocina"] .inventory-card-art').cloneNode(true);
-    title.before(intro);
-    intro.append(title, direction, art);
-  }
+  document.body.classList.add('inventory-section-page');
+  const intro = el('div');
+  intro.className = 'inventory-section-intro';
+  intro.dataset.areaTone = receiptMode ? 'cocina' : 'rosticero';
+  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : 'Conteo físico');
+  description.className = 'inventory-section-direction';
+  const art = document.querySelector(`#inventory-cards [data-area-tone="${intro.dataset.areaTone}"] .inventory-card-art`).cloneNode(true);
+  title.before(intro);
+  intro.append(title, description, art);
 
   const endpoint = receiptMode
     ? (receipt === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
