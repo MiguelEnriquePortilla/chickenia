@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { createStore } = require('../lib/physical-inventory-sheets');
 
 test('CEDIS protein balance subtracts corrected orders after the original count and leaves uncounted items unknown', () => {
-  const { proteinBalance } = require('../lib/physical-inventory-sheets');
+  const { inventoryBalance } = require('../lib/physical-inventory-sheets');
   const count = {
     date: '2026-11-30', countedAt: '2026-11-30T12:53:18Z', at: '2026-11-30T22:00:00Z',
     lines: [{ id: 'MERPOL:0', qty: 346 }, { id: 'MERPOL:1', qty: 115 }],
@@ -17,15 +17,15 @@ test('CEDIS protein balance subtracts corrected orders after the original count 
     { receivedAtCapture: true, movementAt: '2026-11-30T21:21:11Z', actual: { 'CPIK:0': 3.2 } },
     { receivedAtCapture: false, movementAt: '2026-11-30T21:21:11Z', actual: { 'MERPOL:1': 10 } },
   ];
-  const balance = proteinBalance('cedis', count, orders);
+  const balance = inventoryBalance('cedis', count, orders);
   assert.equal(balance.countedAt, count.countedAt);
   assert.deepEqual(balance.lines, [
     { id: 'MERPOL:0', qty: 246, counted: 346, sent: 100 },
     { id: 'MERPOL:1', qty: 55, counted: 115, sent: 60 },
   ]);
-  assert.equal(proteinBalance('sucursal', null, orders), null);
+  assert.equal(inventoryBalance('sucursal', null, orders), null);
   const branch = { ...count, lines: [{ id: 'MERPOL:0', qty: 80 }, { id: 'MERPOL:1', qty: 45 }] };
-  const received = proteinBalance('sucursal', branch, orders);
+  const received = inventoryBalance('sucursal', branch, orders);
   assert.deepEqual(received.lines, [
     { id: 'MERPOL:0', qty: 180, counted: 80, received: 100 },
     { id: 'MERPOL:1', qty: 105, counted: 45, received: 60 },
@@ -97,7 +97,8 @@ test('the physical inventory route uses Sheets and requires permission for write
   auth.authenticate = () => actor;
   const unavailable = () => assert.fail('Unexpected database access');
   const { store } = fakeSheet();
-  const handler = createHandler(unavailable, unavailable, undefined, undefined, () => store);
+  const vegetableStore = { load: async () => ({ orders: [] }) };
+  const handler = createHandler(unavailable, unavailable, { load: unavailable }, vegetableStore, () => store);
   const request = async (method, body, origin = 'https://example.test') => {
     let status, data;
     await handler({
@@ -111,7 +112,9 @@ test('the physical inventory route uses Sheets and requires permission for write
     assert.equal(initial.status, 200);
     const command = { date: initial.data.day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 1 }] };
     assert.equal((await request('POST', command, null)).status, 403);
-    assert.equal((await request('POST', command)).status, 200);
+    const saved = await request('POST', command);
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.data.balance.lines, [{ id, qty: 1, counted: 1, sent: 0 }]);
     actor = { ...user, role: 'kitchen' };
     assert.equal((await request('GET')).data.canWrite, false);
     assert.equal((await request('POST', command)).status, 403);

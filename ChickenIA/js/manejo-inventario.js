@@ -43,7 +43,6 @@
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
-  const proteinCount = !receiptMode && category === 'proteinas';
   let model, period = 'today', dirty = false, busy = false, pending;
 
   function message(text = '') {
@@ -62,7 +61,7 @@
     }
   }
 
-  function showProteinBalance(parent, shareable = false) {
+  function showBalance(parent, shareable = false) {
     const panel = el('section');
     panel.className = 'inventory-record inventory-balance';
     const label = 'Saldo actual en ' + warehouses[warehouse];
@@ -81,7 +80,7 @@
     const movement = warehouse === 'cedis' ? ' menos los pedidos posteriores.' : ' más las entradas posteriores desde CEDIS.';
     const basis = 'Conteo del ' + source + movement;
     panel.append(el('p', basis));
-    const report = [label + ' · Proteínas', basis];
+    const report = [label + ' · ' + categories[category], basis];
     const chickens = model.catalog.filter(item => item.unit === 'pollos');
     if (chickens.length && chickens.every(item => balances.has(item.id))) {
       const total = chickens.reduce((sum, item) => sum + balances.get(item.id).qty, 0);
@@ -231,7 +230,7 @@
     switchView.className = 'inventory-back-link inventory-history-link';
     switchView.onclick = async () => {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
-      if (today && proteinCount) {
+      if (today) {
         busy = true;
         try {
           model = await api(endpoint);
@@ -252,7 +251,7 @@
     host.append(heading);
     if (today) {
       host.append(el('p', formatDate(model.day)));
-      if (proteinCount) showProteinBalance(host);
+      showBalance(host);
       const record = model.counts.find(count => count.date === model.day);
       if (record) host.append(el('p', `Último registro de ${record.actor}.`));
       if (model.canWrite) {
@@ -262,7 +261,7 @@
       host.append(switchView);
       return;
     }
-    if (proteinCount) showProteinBalance(host, true);
+    showBalance(host, true);
     const history = model.counts.filter(count => count.date !== model.day);
     if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
     for (const record of history) {

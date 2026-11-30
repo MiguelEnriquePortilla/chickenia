@@ -24,7 +24,7 @@ function previousDays(day) {
   });
 }
 
-function proteinBalance(location, count, orders) {
+function inventoryBalance(location, count, orders) {
   if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
   const transfers = new Map();
   const incoming = location === 'sucursal';
@@ -131,4 +131,4 @@ function createStore(call = sheets, { test = false } = {}) {
   return { handle };
 }
 
-module.exports = { createStore, proteinBalance };
+module.exports = { createStore, inventoryBalance };
