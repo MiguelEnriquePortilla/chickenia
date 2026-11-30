@@ -9,7 +9,10 @@
   const warehouses = { cedis: 'CEDIS', sucursal: 'Sucursal' };
   const receiptMode = Object.hasOwn(categories, receipt);
   const countMode = Object.hasOwn(categories, category) && Object.hasOwn(warehouses, warehouse);
-  if (!receiptMode && !countMode) return;
+  if (!receiptMode && !countMode) {
+    document.body.classList.add('inventory-cover');
+    return;
+  }
 
   const { api, el, login } = window.ChicanitoStock;
   const host = document.getElementById('inventory-content');
