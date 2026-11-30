@@ -52,18 +52,38 @@
   function showReceipts() {
     const oldest = new Date(model.day + 'T12:00:00Z');
     oldest.setUTCDate(oldest.getUTCDate() - 5);
-    const orders = model.orders.filter(order => order.receivedAtCapture && order.date <= model.day && order.date >= oldest.toISOString().slice(0, 10));
-    host.append(el('p', 'Los pedidos se registran como recibidos por la misma cantidad.'));
-    if (!orders.length) host.append(el('p', 'Aún no hay recepciones en los últimos seis días.'));
-    for (const order of orders) {
+    const cutoff = oldest.toISOString().slice(0, 10);
+    const ordersByDay = new Map();
+    for (const order of model.orders) {
+      if (!order.receivedAtCapture || !order.actual || order.date < cutoff || order.date > model.day) continue;
+      if (!ordersByDay.has(order.date)) ordersByDay.set(order.date, []);
+      ordersByDay.get(order.date).push(order);
+    }
+
+    function receiptDay(day, label, open = false) {
       const record = el('details');
       record.className = 'inventory-record';
-      record.open = order.date === model.day;
-      const time = new Date(order.movementAt).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit' });
-      record.append(el('summary', `${order.date === model.day ? 'Hoy' : formatDate(order.date)} · ${time} · ${order.actor}`));
-      showLines(record, Object.entries(order.actual).map(([id, qty]) => ({ id, qty })));
-      host.append(record);
+      record.open = open;
+      record.append(el('summary', label));
+      const totals = new Map();
+      for (const order of ordersByDay.get(day) || []) {
+        for (const [id, qty] of Object.entries(order.actual)) totals.set(id, (totals.get(id) || 0) + qty);
+      }
+      if (totals.size) showLines(record, [...totals].map(([id, qty]) => ({ id, qty })));
+      else record.append(el('p', 'Aún no hay recepciones hoy.'));
+      return record;
     }
+
+    const route = el('p', 'De CEDIS a Sucursal');
+    const history = el('details');
+    history.className = 'inventory-card cedis-order-history';
+    const link = el('summary', 'Historial');
+    link.className = 'inventory-back-link';
+    history.append(link);
+    const dates = [...ordersByDay.keys()].filter(day => day !== model.day).sort().reverse();
+    for (const day of dates) history.append(receiptDay(day, formatDate(day)));
+    if (!dates.length) history.append(el('p', 'Aún no hay recepciones de los cinco días anteriores.'));
+    host.append(route, receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
   }
 
   function countForm(record, date) {
