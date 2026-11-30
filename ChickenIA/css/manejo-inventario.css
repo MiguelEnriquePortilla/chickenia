@@ -1,5 +1,22 @@
 .inventory-home [hidden] { display: none; }
 
+.home-screen .inventory-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  color: var(--home-muted);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .23em;
+}
+
+.inventory-back-link:is(:hover, :focus-visible) { color: var(--home-ink); }
+
 .inventory-card > summary {
   cursor: pointer;
   list-style: none;

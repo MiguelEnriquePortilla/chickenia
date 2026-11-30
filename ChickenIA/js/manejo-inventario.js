@@ -22,7 +22,8 @@
   document.getElementById('inventory-cards').hidden = true;
   host.hidden = false;
   back.href = '/manejo-inventario.html';
-  back.textContent = 'Volver a Manejo de inventario';
+  back.textContent = 'Volver';
+  back.setAttribute('aria-label', 'Volver a Manejo de inventario');
 
   const endpoint = receiptMode
     ? (receipt === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
