@@ -1,3 +1,15 @@
+## 30 de noviembre de 2026 · ChickenIA · Manejo de inventario y CPIK aprobados
+
+Sesión cerrada con la aprobación de Miguel. La portada y los flujos de **Pedidos**, **Recepción**, **Inventario** y **Lista de compras** comparten el estilo de Supervisión. **Costilla · kg** está en Pedido a CEDIS · Proteínas, Recepción de CEDIS · Proteínas y los conteos de proteínas de CEDIS y Sucursal. El pollo conserva su unidad en pollos. [Abrir Manejo de inventario](https://chickenia.chicanito.app/manejo-inventario.html).
+
+**CPIK** se agregó como proveedor de Costilla en Lista de compras. El destino operativo en ChickenIA es **CEDIS · Proteínas**. Las compras se guardan en Sheets y el Excel descargado desde Historial identifica el artículo como **Costilla Kg**. Cuautla tiene **QUESO PARMESANO** y Plásticos incluye **Bolsas Chicanitas** y **Papel Chicanito**. Se verificaron en producción el pedido mixto, la recepción, el catálogo de ambos conteos, la compra de prueba y el Excel. [Abrir CPIK](https://chickenia.chicanito.app/pedidos.html?desde=inventario&proveedor=cpik) · [Versión publicada](https://github.com/MiguelEnriquePortilla/chickenia/commit/368adb20cdeafd9733ec188ad743264690f2c481).
+
+**Pendientes acordados** · Definir la unificación de reportes en el dashboard, probar el Excel de Cuautla en la vista previa de Poster y revisar los almacenes de Poster, incluido el destino de CPIK. En la prueba de Cuautla se revisarán productos, cantidades, unidades y precios antes de guardar. Las transferencias internas se capturan manualmente en Poster.
+
+La minuta final del 30 de noviembre está en Drive de Chicanito, en **08 · SESIONES Y ACUERDOS**, con el nombre `2026-11-30_151251_ChickenIA_Cierre-final-Inventario-y-CPIK.md`.
+
+---
+
 ## ChickenIA - Personal y Plásticos: aceptado y sesión cerrada, 15 noviembre 2026
 
 Miguel confirmó: «Ya lo revisé y todo funciona bien. Documenta, actualiza y cierra la sesión.» Asistencias por persona sin importes y Nómina separada Persona/Equipo, filtros, menú/encabezado/sesión compartidos, revisión de Lilian y reportes WhatsApp/impresión/PDF aceptados. Tabla anterior sustituida. FILTROS PARA FREIDORA incorporado a Plásticos (24 artículos). Publicación funcional c231884, Vercel READY; pruebas y comprobaciones documentadas.
