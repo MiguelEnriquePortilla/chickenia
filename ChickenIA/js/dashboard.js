@@ -117,6 +117,7 @@ async function init() {
   initCollapsible('movements-toggle', 'movements');
 
   $('#date-input').value = state.date;
+  window.DashboardOverview?.load(state.date);
   $('#date-input').addEventListener('change', (e) => {
     state.date = e.target.value;
     load();
@@ -126,6 +127,7 @@ async function init() {
     state.locations = await api('locations');
   } catch (err) {
     $('#areas').innerHTML = `<p class="loading">No se pudo conectar con la base de datos: ${err.message}</p>`;
+    loadDailyCaptures();
     return;
   }
 
@@ -139,14 +141,17 @@ async function init() {
 }
 
 async function load() {
+  const daily = loadDailyCaptures();
   if (!state.location) return;
+  const day = state.date;
     const proteins=loadProteinOverview(),rastro=loadRastroOverview();
   try {
-    const summary = await api(`summary?location_id=${state.location.id}&date=${state.date}`);
+    const summary = await api(`summary?location_id=${state.location.id}&date=${day}`);
+    if (state.date !== day) return;
     window.ChickenTimeline?.refresh(summary);
     renderStatusBar(summary);
     renderSummary(summary);
-      await Promise.all([loadDailyCaptures(),proteins,rastro]);
+      await Promise.all([daily,proteins,rastro]);
   } catch (err) {
     console.error(err);
   }

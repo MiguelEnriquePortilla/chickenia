@@ -24,13 +24,13 @@ function previousDays(day) {
   });
 }
 
-function inventoryBalance(location, count, orders) {
+function inventoryBalance(location, count, orders, throughDay) {
   if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
   const transfers = new Map();
   const incoming = location === 'sucursal';
   const countedAt = Date.parse(count.countedAt);
   for (const order of orders) {
-    if (!order.receivedAtCapture || !(Date.parse(order.movementAt) > countedAt)) continue;
+    if (!order.receivedAtCapture || (throughDay && order.date > throughDay) || !(Date.parse(order.movementAt) > countedAt)) continue;
     for (const [id, qty] of Object.entries(order.actual ?? {})) {
       transfers.set(id, (transfers.get(id) || 0) + Math.round(qty * 1000));
     }
@@ -131,4 +131,4 @@ function createStore(call = sheets, { test = false } = {}) {
   return { handle };
 }
 
-module.exports = { createStore, inventoryBalance };
+module.exports = { createStore, inventoryBalance, previousDays };

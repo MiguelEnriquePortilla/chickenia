@@ -27,11 +27,17 @@
  function close(){dialog.close();clearImage();previousFocus?.focus();}
  dialog.addEventListener('close',clearImage);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function showPreview(title, entry, button){
+  previousFocus=button;clearImage();message=entry.text;
+  dialog.innerHTML=`<h2>${esc(title)}</h2><p class="summary-disclaimer">Vista previa · ${esc(entry.date)}. Elige el chat y envía desde WhatsApp.</p><pre>${esc(message)}</pre><div class="summary-share-actions"><a href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a><button type="button" data-copy>Copiar texto</button><button type="button" data-image>Preparar imagen</button><button type="button" data-close>Cerrar</button></div><p role="status" class="summary-share-status"></p><div class="summary-image-preview"></div>`;dialog.showModal();
+ }
+ window.DashboardReports.shareOverview = entry => {
+  if(entry.date === date())showPreview('Compartir resumen del día',entry,document.getElementById('overview-share'));
+ };
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-summary-report]');if(!button)return;
   const type=button.dataset.summaryReport,entry=records.get(type);if(!entry||entry.date!==date())return;
-  previousFocus=button;clearImage();message=ChickenSummaryReports.build(type,entry.data,entry.date,button.dataset.reportItem);
-  dialog.innerHTML=`<h2>Compartir ${names[type]}</h2><p class="summary-disclaimer">Vista previa · ${esc(entry.date)}. Elige el chat y envía desde WhatsApp.</p><pre>${esc(message)}</pre><div class="summary-share-actions"><a href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a><button type="button" data-copy>Copiar texto</button><button type="button" data-image>Preparar imagen</button><button type="button" data-close>Cerrar</button></div><p role="status" class="summary-share-status"></p><div class="summary-image-preview"></div>`;dialog.showModal();
+  showPreview('Compartir '+names[type],{date:entry.date,text:ChickenSummaryReports.build(type,entry.data,entry.date,button.dataset.reportItem)},button);
  });
  dialog.addEventListener('click',async e=>{
   if(e.target.closest('[data-close]')){close();return;}
@@ -50,7 +56,7 @@
   }
   if(e.target.closest('[data-share-image]')&&blob){try{await navigator.share({files:[new File([blob],'informe-chicania.png',{type:'image/png'})]});}catch(err){if(err.name!=='AbortError')status.textContent='Puedes descargar la imagen y adjuntarla en WhatsApp.';}}
  });
- const openTarget=()=>{const id=location.hash.slice(1),section=document.getElementById(id);if(section?.matches('details.summary-section'))section.open=true;document.querySelectorAll('.summary-tree a').forEach(a=>{if(new URL(a.href).hash===(location.hash||'#resumen-evaluation'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});};
+ const openTarget=()=>{const id=location.hash.slice(1),section=document.getElementById(id);if(section?.matches('details.summary-section')){section.open=true;const container=section.parentElement.closest('details.summary-section');if(container)container.open=true;}document.querySelectorAll('.summary-tree a').forEach(a=>{if(new URL(a.href).hash===(location.hash||'#resumen-evaluation'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});};
  window.addEventListener('hashchange',openTarget);openTarget();
  window.addEventListener('chickenia:shell',openTarget);
  document.addEventListener('click',e=>{const link=e.target.closest('.summary-tree a');if(!link)return;const url=new URL(link.href);if(url.pathname===location.pathname){url.searchParams.set('date',date());link.href=url.href;const section=document.getElementById(url.hash.slice(1));if(section)section.open=true;}});

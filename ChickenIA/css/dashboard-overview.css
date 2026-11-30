@@ -1,0 +1,53 @@
+.dashboard-overview {
+  display: grid;
+  gap: 16px;
+}
+.overview-attention {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-inline-start: 4px solid #ad2637;
+  border-radius: 16px;
+}
+.overview-attention ul { margin: 0; padding-inline-start: 20px; }
+.overview-attention li + li { margin-top: 6px; }
+.overview-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.overview-cards > a {
+  min-height: 142px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--tile-bg);
+  color: var(--tile-ink);
+  text-decoration: none;
+}
+.dashboard-feed .overview-cards h2 { font-size: 19px; line-height: 1.2; color: inherit; }
+.overview-cards p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.overview-cards > a:is(:hover,:focus-visible) { outline: 2px solid var(--tile-ink); outline-offset: -2px; }
+.overview-share {
+  justify-self: start;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: #17213e;
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.overview-share:disabled { opacity: .55; cursor: wait; }
+#overview-inventory-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#overview-inventory-detail > section { padding: 12px; border: 1px solid var(--border-soft); border-radius: 12px; }
+#overview-inventory-detail h3 { margin: 0 0 8px; font: 700 1rem/1.35 system-ui, sans-serif; }
+#overview-inventory-detail dl { margin: 0; }
+#overview-inventory-detail dl > div { display: flex; justify-content: space-between; gap: 8px; padding-block: 5px; }
+#overview-inventory-detail dd { flex: none; margin: 0; font-weight: 650; }
+#overview-inventory-detail a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+@media (max-width: 620px) {
+  .overview-cards, #overview-inventory-detail { grid-template-columns: minmax(0, 1fr); }
+  .overview-cards > a { min-height: 84px; }
+}

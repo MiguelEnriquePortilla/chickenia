@@ -23,8 +23,12 @@
 <script src="/js/dashboard-cards.js" defer></script>
 <script src="/js/summary-reports.js" defer></script>
 <script src="/js/dashboard-summary.js" defer></script>
+<script src="/js/cedis.js" defer></script>
+<script src="/js/dashboard-overview.js" defer></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/area-navigation.css">
+<link rel="stylesheet" href="/css/supervision-workspace.css">
+<link rel="stylesheet" href="/css/dashboard-overview.css">
 <script src="/js/area-navigation.js"></script>
 <link rel="stylesheet" href="/css/feedback.css">
 <script src="/js/feedback.js"></script>
@@ -77,13 +81,38 @@
 <div id="area-status-bar" class="area-status-bar" style="display:none;"></div>
 
 <main class="dashboard-grid">
-  <details class="summary-section" id="resumen-evaluation" open><summary>Evaluaciones</summary><div class="summary-section-tools"><button type="button" data-summary-report="evaluation" disabled>Compartir por WhatsApp</button></div><section id="equipo-weekly" aria-label="Evaluación semanal del equipo"><p>Cargando evaluación del equipo…</p></section></details>
+  <section class="dashboard-overview" aria-label="Portada operativa">
+    <section class="overview-attention" aria-labelledby="overview-attention-title">
+      <h2 id="overview-attention-title">Requiere atención</h2>
+      <ul id="overview-attention" aria-live="polite"><li>Consultando reportes…</li></ul>
+    </section>
+    <div class="overview-cards">
+      <a href="#resumen-evaluation" data-area-tone="cocina">
+        <h2>Supervisión</h2>
+        <p id="overview-supervision">Consultando…</p>
+      </a>
+      <a href="#resumen-production" data-area-tone="rosticero">
+        <h2>Producción</h2>
+        <p id="overview-production">Consultando…</p>
+      </a>
+      <a href="#resumen-inventario-operativo" data-area-tone="rastro">
+        <h2>Inventario y pedidos</h2>
+        <p id="overview-inventory">Consultando…</p>
+      </a>
+    </div>
+    <button id="overview-share" class="overview-share" type="button" disabled>Compartir resumen del día</button>
+  </section>
+  <details class="summary-section" id="resumen-evaluation"><summary>Evaluaciones</summary><div class="summary-section-tools"><button type="button" data-summary-report="evaluation" disabled>Compartir por WhatsApp</button></div><section id="equipo-weekly" aria-label="Evaluación semanal del equipo"><p>Cargando evaluación del equipo…</p></section></details>
   <link rel="stylesheet" href="/css/equipo-weekly.css">
   <section id="checklist-timeline" data-view="dashboard" aria-label="Gráfico de cortes por área"><p>Cargando cortes del checklist…</p></section>
   <link rel="stylesheet" href="/css/checklist-timeline.css">
-  <details class="summary-section" id="resumen-proteins" ><summary>Proteínas</summary><div class="summary-section-tools"><button type="button" data-summary-report="proteins" disabled>Compartir por WhatsApp</button></div><section id="protein-overview" aria-label="Inventario de Proteínas" hidden></section></details>
   <details class="summary-section" id="resumen-production" ><summary>Producción</summary><div class="summary-section-tools"><button type="button" data-summary-report="production" disabled>Compartir por WhatsApp</button></div><section id="daily-captures" aria-label="Producción"></section></details>
-    <details class="summary-section" id="resumen-cedis" ><summary>Pedido a CEDIS</summary><div class="summary-section-tools"><button type="button" data-summary-report="cedis" disabled>Compartir por WhatsApp</button></div><section id="rastro-overview" aria-label="Histórico de Pedido a CEDIS" hidden></section></details>
+  <details class="summary-section" id="resumen-inventario-operativo"><summary>Inventario y pedidos</summary><section id="overview-inventory-detail"></section></details>
+  <details class="summary-section" id="resumen-informes-anteriores">
+    <summary>Reportes anteriores</summary>
+    <details class="summary-section" id="resumen-proteins"><summary>Proteínas</summary><div class="summary-section-tools"><button type="button" data-summary-report="proteins" disabled>Compartir por WhatsApp</button></div><section id="protein-overview" aria-label="Inventario de Proteínas" hidden></section></details>
+    <details class="summary-section" id="resumen-cedis"><summary>Pedido a CEDIS</summary><div class="summary-section-tools"><button type="button" data-summary-report="cedis" disabled>Compartir por WhatsApp</button></div><section id="rastro-overview" aria-label="Histórico de Pedido a CEDIS" hidden></section></details>
+  </details>
     <section class="card" id="areas-card">
     <button type="button" id="areas-toggle" class="movements-toggle" aria-expanded="false">
       <h2>Actividades verificadas por área</h2>

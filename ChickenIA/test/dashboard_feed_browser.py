@@ -14,7 +14,17 @@ try:
   page.route('https://**/*',lambda r:r.abort())
   # Evaluation shape is covered against its real handler by equipo_checklist_browser.
   page.route('**/api/summary?calibre=1*',lambda r:r.fulfill(json={'start':'2026-10-01','weekly':{'dates':['2026-10-'+str(i) for i in range(19,26)],'areas':[{'code':'cocina','name':'Cocina','days':[{'date':'2026-09-26','score':120,'done':14,'total':14}]},{'code':'rosticero','name':'Rosticero','days':[{'date':'2026-09-26','score':0,'done':0,'total':3}]},{'code':'freidoras','name':'Freidoras','days':[]}]}}))
+  catalog=[{'id':'rostizado','name':'Rostizado','label':'Rostizado','unit':'pollos'}]
+  page.route('**/api/inventory?action=physical-inventory*',lambda r:r.fulfill(json={'catalog':catalog,'balance':{'lines':[{'id':'rostizado','qty':246}]}}))
+  page.route('**/api/inventory?action=cedis-*',lambda r:r.fulfill(json={'day':'2026-09-26','catalog':catalog,'orders':[{'date':'2026-09-26','receivedAtCapture':True,'actual':{'rostizado':100}}]}))
   page.goto(base+'/dashboard.html?date=2026-09-26')
+  expect(page.locator('#overview-inventory')).to_contain_text('CEDIS: 246 pollos')
+  page.locator('#overview-share').click()
+  preview=page.locator('.summary-share-dialog')
+  expect(preview.locator('pre')).to_contain_text('246 pollos')
+  expect(preview.locator('a').first).to_have_attribute('href',re.compile(r'^https://wa\.me/\?text='))
+  preview.locator('[data-close]').click()
+
   host=page.locator('#protein-overview');expect(host.locator('.feed-card')).to_have_count(2)
   expect(host).to_contain_text('160');expect(host).not_to_contain_text('Destino: Móvil')
   expect(page.locator('#equipo-weekly .feed-card')).to_have_count(3)
@@ -22,6 +32,8 @@ try:
   expect(page.locator('#resumen-evaluation>summary')).to_contain_text('2 de 3')
   cards=page.locator('#equipo-weekly .feed-card')
   expect(cards.first).to_contain_text('Cocina')
+  expect(page.locator('.overview-cards > a')).to_have_count(3)
+  page.locator('.overview-cards > a').first.click()
   page.locator('[data-pending-first]').check()
   expect(cards.first).to_contain_text('Rosticero')
   expect(cards.first).to_contain_text('0%')
@@ -33,6 +45,7 @@ try:
   expect(page.locator('.primary-navigation a[data-module-path="/proteinas.html"]')).to_have_count(1)
   expect(page.locator('.primary-navigation a[data-module-path="/rastro.html"]')).to_have_count(1)
   expect(host.locator('table')).to_have_count(0)
+  page.locator('#resumen-informes-anteriores>summary').click()
   page.locator('#resumen-proteins>summary').click()
   host.locator('summary').first.click();expect(host.locator('.feed-history').first).to_be_visible()
   expect(host.locator('.feed-history').first).to_contain_text('Llegó')
@@ -52,13 +65,13 @@ try:
     page.locator('.sidebar-toggle').click();expect(page.locator('.primary-navigation')).to_be_visible();page.locator('.summary-tree a').last.click();expect(page.locator('#resumen-cedis')).to_have_attribute('open','');expect(page.locator('#date-input')).to_have_value('2026-09-26')
    out=ROOT/'.local/dashboard-feed';out.mkdir(parents=True,exist_ok=True)
    page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(out/f'feed-{width}.png'))
-  page.locator('#resumen-proteins>summary').click();host.scroll_into_view_if_needed()
+  page.locator('#resumen-proteins').evaluate('(section) => section.open = true');host.scroll_into_view_if_needed()
   page.screenshot(path=str(out/'proteins-visible-only.png'))
   page.locator('#date-input').fill('2026-09-20');page.locator('#date-input').press('Tab');expect(host).to_contain_text('Sin captura')
   page.evaluate("document.documentElement.dataset.theme='dark'");page.screenshot(path=str(out/'feed-dark.png'))
   page.goto(base+'/proteinas-movil.html');expect(page).to_have_url(re.compile(re.escape(base)+r'/($|\?)'))
   assert page.locator('[data-protein-inventory=movil]').count()==0
-  page.goto(base+'/index.html');expect(page.locator('.home-inventories a')).to_have_count(2)
+  page.goto(base+'/index.html');expect(page.locator('a.home-history[href="/manejo-inventario.html"]')).to_have_count(1)
   assert not errors,errors
   assert not writes,writes
   browser.close()

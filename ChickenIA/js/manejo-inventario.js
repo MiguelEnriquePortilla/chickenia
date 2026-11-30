@@ -15,7 +15,7 @@
     return;
   }
 
-  const { api, el, login } = window.ChicanitoStock;
+  const { api, el, login, orderTotals } = window.ChicanitoStock;
   const host = document.getElementById('inventory-content');
   const status = document.getElementById('inventory-status');
   const title = document.getElementById('inventory-title');
@@ -116,17 +116,8 @@
     const oldest = new Date(model.day + 'T12:00:00Z');
     oldest.setUTCDate(oldest.getUTCDate() - 5);
     const cutoff = oldest.toISOString().slice(0, 10);
-    const totalsByDay = new Map();
-    for (const order of model.orders) {
-      if (!order.receivedAtCapture || !order.actual || order.date < cutoff || order.date > model.day) continue;
-      if (!totalsByDay.has(order.date)) totalsByDay.set(order.date, new Map());
-      const totals = totalsByDay.get(order.date);
-      for (const [id, qty] of Object.entries(order.actual)) {
-        totals.set(id, (totals.get(id) || 0) + Math.round(qty * 1000));
-      }
-    }
-
-    const linesFor = day => [...(totalsByDay.get(day) || [])].map(([id, qty]) => ({ id, qty: qty / 1000 }));
+    const orders = model.orders.filter(order => order.receivedAtCapture && order.actual && order.date >= cutoff && order.date <= model.day);
+    const linesFor = day => [...orderTotals(orders, day)].map(([id, qty]) => ({ id, qty }));
     function receiptDay(day, label, open = false) {
       const record = el('details');
       record.className = 'inventory-record';
@@ -138,7 +129,7 @@
       return record;
     }
 
-    const dates = [...totalsByDay.keys()].filter(day => day !== model.day).sort().reverse();
+    const dates = [...new Set(orders.map(order => order.date))].filter(day => day !== model.day).sort().reverse();
     if (branchOrderMode) {
       const today = period === 'today';
       const heading = el('h2', today ? 'Hoy' : 'Historial');

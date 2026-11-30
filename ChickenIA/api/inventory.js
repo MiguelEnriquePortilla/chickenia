@@ -59,7 +59,11 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const test = req.query.test === '1';
         if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
         const body = req.method === 'POST' ? (req.body || {}) : undefined;
-        const result = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, today(new Date()), user, body);
+        const inventory = require('../lib/physical-inventory-sheets');
+        const currentDay = today(new Date());
+        const day = body ? currentDay : req.query.date ?? currentDay;
+        if (!inventory.previousDays(currentDay).includes(day)) throw new InventoryError('Fecha fuera del historial de inventario.',422);
+        const result = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, day, user, body);
         result.balance = null;
         if (result.counts.length) {
           const vegetables = req.query.category === 'vegetales';
@@ -68,7 +72,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
             : vegetables ? vegetableStore : proteinStore;
           const movements = await source.load().catch(() => null);
           if (movements) {
-            result.balance = require('../lib/physical-inventory-sheets').inventoryBalance(req.query.location, result.counts[0], movements.orders);
+            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day);
           } else {
             result.balanceUnavailable = true;
           }

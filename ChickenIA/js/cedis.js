@@ -126,7 +126,17 @@
       save:lines=>onSave({action,orderId:order.id,lines})}));
     return details;
   }
-  window.ChicanitoStock = {api,el,login,orderPanel};
+  function orderTotals(orders, day) {
+    const totals = new Map();
+    for (const order of orders) {
+      if (order.date !== day || !order.receivedAtCapture) continue;
+      for (const [id, qty] of Object.entries(order.actual ?? {})) {
+        totals.set(id, (totals.get(id) || 0) + Math.round(qty * 1000));
+      }
+    }
+    return new Map([...totals].map(([id, qty]) => [id, qty / 1000]));
+  }
+  window.ChicanitoStock = {api,el,login,orderPanel,orderTotals};
   const page = document.querySelector('[data-operation]');
   if(!page) return;
   const host = document.getElementById('cedis-content'), status = document.getElementById('cedis-status');
