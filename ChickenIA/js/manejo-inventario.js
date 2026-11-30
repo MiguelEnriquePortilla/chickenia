@@ -43,6 +43,8 @@
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
+  const compactCount = !receiptMode && (warehouse === 'cedis' || category === 'vegetales');
+  const countHint = 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.';
   let model, period = 'today', dirty = false, busy = false, pending;
 
   function message(text = '') {
@@ -218,6 +220,46 @@
     return form;
   }
 
+  function showLatestCount(record, historyButton) {
+    const actions = el('div');
+    actions.className = 'inventory-count-actions';
+    const view = el('button', 'Último registro de ' + record.actor);
+    const edit = el('button', 'Corregir conteo');
+    const details = el('section');
+    details.id = 'inventory-latest-count';
+    details.className = 'inventory-record inventory-balance';
+    details.hidden = true;
+    let active;
+    for (const button of [view, edit]) {
+      button.type = 'button';
+      button.setAttribute('aria-controls', details.id);
+      button.setAttribute('aria-expanded', 'false');
+      button.onclick = () => {
+        if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+        dirty = false;
+        pending = null;
+        message();
+        active = active === button ? null : button;
+        view.setAttribute('aria-expanded', String(active === view));
+        edit.setAttribute('aria-expanded', String(active === edit));
+        details.hidden = !active;
+        details.replaceChildren();
+        if (active === view) {
+          if (record.note) details.append(el('p', record.note));
+          showLines(details, record.lines);
+        }
+        if (active === edit) {
+          details.append(el('p', countHint), countForm(record, record.date));
+          details.querySelector('input')?.focus();
+        }
+      };
+    }
+    actions.append(view);
+    if (model.canWrite) actions.append(edit);
+    actions.append(historyButton);
+    host.append(actions, details);
+  }
+
   function render() {
     host.replaceChildren();
     if (receiptMode) return showReceipts();
@@ -227,7 +269,7 @@
     heading.tabIndex = -1;
     const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
     switchView.type = 'button';
-    switchView.className = 'inventory-back-link inventory-history-link';
+    if (!today || !compactCount) switchView.className = 'inventory-back-link inventory-history-link';
     switchView.onclick = async () => {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
       if (today) {
@@ -253,9 +295,13 @@
       host.append(el('p', formatDate(model.day)));
       showBalance(host);
       const record = model.counts.find(count => count.date === model.day);
+      if (record && compactCount) {
+        showLatestCount(record, switchView);
+        return;
+      }
       if (record) host.append(el('p', `Último registro de ${record.actor}.`));
       if (model.canWrite) {
-        host.append(el('p', 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.'), countForm(record, model.day));
+        host.append(el('p', countHint), countForm(record, model.day));
       } else if (record) showLines(host, record.lines);
       else host.append(el('p', 'Aún no hay conteo de hoy.'));
       host.append(switchView);

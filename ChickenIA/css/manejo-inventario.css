@@ -146,6 +146,8 @@
   background: transparent;
   padding-inline: 0;
 }
+.inventory-count-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.inventory-count-actions button[aria-expanded="true"] { background: var(--chicania-active); color: var(--chicania-active-ink); }
 .inventory-balance { margin-block: 12px 20px; padding-block: 16px; }
 .inventory-balance h3 { margin: 0 0 8px; font: 700 1.1rem/1.3 var(--chicania-font); }
 .inventory-balance p { margin-block: 8px; }
