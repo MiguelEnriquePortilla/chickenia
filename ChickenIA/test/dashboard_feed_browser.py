@@ -33,6 +33,12 @@ try:
   cards=page.locator('#equipo-weekly .feed-card')
   expect(cards.first).to_contain_text('Cocina')
   expect(page.locator('.overview-cards > details > summary')).to_have_count(3)
+  page.set_viewport_size({'width':850,'height':844})
+  card=page.locator('.overview-cards > details').first
+  expect(card).to_have_css('padding-left','0px')
+  expect(card.locator('summary').first).to_have_css('padding-left','16px')
+  expect(card).to_have_css('background-image',re.compile('linear-gradient'))
+  page.set_viewport_size({'width':390,'height':844})
   page.locator('.overview-cards > details > summary').first.click()
   page.locator('[data-pending-first]').check()
   expect(cards.first).to_contain_text('Rosticero')
