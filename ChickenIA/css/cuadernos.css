@@ -18,3 +18,7 @@
 .cuaderno-check input{width:20px;height:20px;margin:3px 0;flex:none;accent-color:var(--accent)}
 #cuaderno-status:not(:empty){padding:10px 12px;background:var(--notice-bg);color:var(--notice-ink);border-radius:11px}
 #cuadernos-app :is(button,input,textarea,select,summary,a):focus-visible{outline:2px solid #d9a441;outline-offset:2px}
+
+.cuaderno-record-status{font-weight:700}
+.cuaderno-save-notice:empty{display:none}
+.cuaderno-save-notice:not(:empty){padding:10px 12px;background:var(--notice-bg);color:var(--notice-ink);border-radius:11px}

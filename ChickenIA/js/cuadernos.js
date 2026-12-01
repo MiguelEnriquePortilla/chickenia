@@ -8,7 +8,7 @@
   const content = $('cuaderno-content'), date = $('cuaderno-date'), status = $('cuaderno-status');
   const retry = $('cuaderno-retry');
   let state, view = 'plan', selected = 'rosticero', busy = false, dirty = false;
-  let attempt;
+  let attempt, feedback;
   if (test) $('cuaderno-back').href += '?test=1';
 
   function node(tag, value = '', attributes = {}) {
@@ -80,6 +80,7 @@
       date.max = state.today;
       dirty = false;
       attempt = undefined;
+      feedback = undefined;
       render();
       status.textContent = test ? 'Modo de prueba.' : state.canWrite ? '' : 'Historial de solo lectura.';
     } catch (error) {
@@ -88,21 +89,26 @@
       retry.hidden = false;
     } finally { disable(false); }
   }
-  async function save(action, area, data, password) {
+  async function save(action, area, data, password, inline) {
     if (busy || !state.canWrite) return;
     const fingerprint = JSON.stringify({action,area,data,revision:state.revision,date:state.date});
     if (attempt?.fingerprint !== fingerprint) attempt = {fingerprint,id:crypto.randomUUID()};
     disable(true);
-    status.textContent = 'Guardando en ChicanIA…';
+    (inline || status).textContent = 'Guardando en ChicanIA…';
     retry.hidden = true;
     try {
       state = await request({action,area,data,password,operation:attempt.id,date:state.date,revision:state.revision,...(test?{test:'1'}:{})});
       attempt = undefined;
       dirty = false;
+      const message = {plan:'Metas confirmadas.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
+      feedback = inline ? {action,area,message} : undefined;
       render();
-      status.textContent = {plan:'Metas confirmadas.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
+      if (!inline) status.textContent = message;
     } catch (error) {
-      status.textContent = error.message;
+      (inline || status).textContent = error.message;
+      if (inline && error.status === 409) {
+        inline.append(' ',button('Volver a cargar',retry.onclick));
+      }
       retry.hidden = error.status !== 409;
     } finally { disable(false); }
   }
@@ -289,11 +295,22 @@
     fields.append(password.wrapper);
     return password.input;
   }
+  function savedTime(at) {
+    return new Intl.DateTimeFormat('es-MX',{
+      timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'
+    }).format(new Date(at));
+  }
+  function saveNotice(spec,action) {
+    const value = feedback?.area === spec.code && feedback.action === action ? feedback.message : '';
+    return node('p',value,{class:'cuaderno-save-notice',role:'status','aria-live':'polite'});
+  }
   function verification(spec,container) {
     const capture = state.captures[spec.code], review = state.reviews[spec.code];
     if (!capture) {container.append(node('p','Guarda la captura para verificar el turno.'));return;}
     container.append(node('p',capture.data.person+' · Capturó '+capture.actor));
-    if (review) container.append(node('p',(review.data.status==='verified'?'Verificado':'Por corregir')+' · '+review.actor));
+    container.append(node('p',review
+      ? 'Estado guardado: '+(review.data.status==='verified'?'Verificado':'Por corregir')+' · '+review.actor+' · '+savedTime(review.at)
+      : 'Pendiente de verificación.',{class:'cuaderno-record-status'}));
     for (const group of spec.groups) for (const task of group.tasks) {
       if (capture.data.checked.includes(task.id)) container.append(node('p','✓ '+task.label));
     }
@@ -307,27 +324,36 @@
       comparisons(summary.body);container.append(summary.details);
     }
     const form = node('form'), selection = node('select'), label = node('label','Resultado de la revisión');
-    selection.append(node('option','Verificado',{value:'verified'}),node('option','Por corregir',{value:'correction'}));
-    selection.value = review?.data.status || 'verified';label.append(selection);
+    selection.append(node('option','Elige un resultado',{value:''}),
+      node('option','Verificado',{value:'verified'}),node('option','Por corregir',{value:'correction'}));
+    selection.required = true;
+    selection.value = review?.data.status || '';
+    label.append(selection);
     const note = field('Qué queda por corregir',review?.data.note,{type:'textarea',max:700});
     let password;
-    const fields = editable(form,() => save('verify',spec.code,{status:selection.value,note:note.input.value},password?.value));
+    const notice = saveNotice(spec,'verify');
+    const fields = editable(form,() => save('verify',spec.code,{status:selection.value,note:note.input.value},password?.value,notice));
     fields.append(label,note.wrapper);
     password = directionField(fields,spec);
-    fields.append(button('Guardar verificación'));container.append(form);
+    fields.append(button('Guardar verificación'),notice);container.append(form);
   }
 
   function agreement(spec,container) {
     const saved = state.agreements[spec.code];
-    container.append(node('p','Semana del '+state.week+(saved?' · Último registro: '+saved.actor:'')));
+    container.append(node('p','Semana del '+state.week));
+    const savedLabel = saved?.data.agreement ? 'Acuerdo guardado' : 'Nota de mejora guardada';
+    container.append(node('p',saved
+      ? savedLabel+' · '+saved.actor+' · '+savedTime(saved.at)
+      : 'Todavía no hay nota ni acuerdo guardados.',{class:'cuaderno-record-status'}));
     const form = node('form'), inputs = {};
     let password;
-    const fields = editable(form,() => save('agreement',spec.code,Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value])),password?.value));
+    const notice = saveNotice(spec,'agreement');
+    const fields = editable(form,() => save('agreement',spec.code,Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value])),password?.value,notice));
     for (const [key,label] of [['seen','Lo que vi'],['proposal','Lo que propongo probar'],['agreement','Lo que acordamos hacer']]) {
       const item = field(label,saved?.data[key],{type:'textarea',max:700});fields.append(item.wrapper);inputs[key]=item.input;
     }
     password = directionField(fields,spec);
-    fields.append(button('Guardar nota o acuerdo'));container.append(form);
+    fields.append(button('Guardar nota o acuerdo'),notice);container.append(form);
   }
 
   function notebooks() {
@@ -345,7 +371,9 @@
       [spec.kind === 'supervision'?'Verificación de Dirección':'Verificación',verification,false],
       ['Mejora semanal',agreement,false]
     ]) {
-      const layout = group(title,spec.code,open);section(spec,layout.body);content.append(layout.details);
+      const savedHere = feedback?.area === spec.code && ((feedback.action === 'verify' && section === verification)
+        || (feedback.action === 'agreement' && section === agreement));
+      const layout = group(title,spec.code,open || savedHere);section(spec,layout.body);content.append(layout.details);
     }
   }
 
