@@ -56,6 +56,13 @@
           node('p','Capturas registradas: '+collaborator.days.length+' · Verificadas: '
             +collaborator.days.filter(day=>day.review?.data.status==='verified').length+' · Por corregir: '
             +collaborator.days.filter(day=>day.review?.data.status==='correction').length));
+        const sales = state.salesWeek;
+        if (spec.kind === 'supervision' && sales && (sales.target !== null || sales.days.length)) {
+          const money = value => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(value);
+          page.append(node('h3','Ventas de la semana'),
+            node('p',sales.target === null ? 'Meta semanal sin confirmar.' : 'Meta semanal: '+money(sales.target)+' MXN.'),
+            node('p',sales.days.length ? 'Venta registrada: '+money(sales.total)+' MXN · '+sales.days.length+' día(s) capturado(s).' : 'Sin ventas diarias registradas.'));
+        }
         for (const day of collaborator.days) page.append(dayDetails(day,spec));
         if (item.agreement?.data.agreement) page.append(node('h3','Acuerdo de mejora del área'),node('p',item.agreement.data.agreement));
         report.append(page);

@@ -7,6 +7,7 @@ const {setTimeout: wait} = require('node:timers/promises');
 const auth = require('../inventory-auth');
 const sheets = require('../google-sheets').bind(null, '1wt9X9si6vuDK9Q1HX43BdHgOzuH5zrU5tBO0DjyBjG4');
 const catalog = require('../../js/cuadernos-catalog');
+const salesGoalId = 'ventas-supervision';
 const formatter = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Mexico_City', dateStyle:'short'});
 
 function fail(message, status = 400) {
@@ -41,7 +42,12 @@ function cleanGoals(goals) {
     if (!goal || !validId(goal.id) || ids.has(goal.id) || !validTime(goal.due)) fail('Revisa la meta y la hora.');
     ids.add(goal.id);
     const spec = catalog.find(area => area.code === goal.area);
-    if (!spec || spec.kind === 'supervision') fail('Área de meta inválida.');
+    if (!spec) fail('Área de meta inválida.');
+    if (spec.kind === 'supervision') {
+      if (goal.id !== salesGoalId || goal.unit !== 'MXN') fail('Registra una sola meta diaria de venta en pesos.');
+      return {id:salesGoalId,area:spec.code,title:'Venta total del día',due:goal.due,quantity:number(goal.quantity,0.01),unit:'MXN'};
+    }
+    if (goal.id === salesGoalId) fail('Esta meta corresponde a Supervisión.');
     const task = ['cleaning','support'].includes(spec.kind);
     return {id:goal.id, area:spec.code, title:required(goal.title,120), due:goal.due,
       ...(task ? {} : {quantity:number(goal.quantity,0.01), unit:required(goal.unit,30)}),
@@ -152,6 +158,22 @@ function shiftDay(date, offset) {
   value.setUTCDate(value.getUTCDate()+offset);
   return value.toISOString().slice(0,10);
 }
+function weeklySales(events,date) {
+  const week = weekStart(date);
+  const entries = events.filter(event => event.date >= week && event.date <= date)
+    .sort((a,b) => a.date.localeCompare(b.date) || a.revision-b.revision);
+  const target = entries.findLast(event => event.action === 'sales-week')?.data.quantity ?? null;
+  const daily = new Map();
+  for (const event of entries) {
+    if (event.action !== 'capture' || event.area !== 'supervision') continue;
+    const result = event.data.results[salesGoalId];
+    if (result) daily.set(event.date,{quantity:result.quantity,at:result.at});
+    else daily.delete(event.date);
+  }
+  const days = [...daily].map(([date,result]) => ({date,...result}));
+  const cents = days.reduce((sum,day) => sum+Math.round(day.quantity*100),0);
+  return {week,through:date,target,total:cents/100,days};
+}
 function weeklyReport(events, sunday, today) {
   if (!validDate(sunday) || new Date(sunday+'T00:00:00Z').getUTCDay() !== 0 || sunday < evaluationStart) {
     fail('Selecciona un domingo de cierre válido.');
@@ -162,10 +184,11 @@ function weeklyReport(events, sunday, today) {
   const dates = [];
   for (let day=from; day<=sunday; day=shiftDay(day,1)) dates.push(day);
   const scoped = events.filter(event => event.date >= from && event.date <= sunday
-    || event.action === 'agreement' && event.week === monday);
+    || event.action === 'agreement' && event.week === monday
+    || event.action === 'sales-week' && event.date <= sunday && weekStart(event.date) === monday);
   const days = dates.map(date => makeView(scoped,date));
   const agreements = days.at(-1).agreements;
-  return {from,to:sunday,delivery:shiftDay(sunday,1),dates,areas:catalog.map(spec => {
+  return {from,to:sunday,delivery:shiftDay(sunday,1),dates,salesWeek:weeklySales(scoped,sunday),areas:catalog.map(spec => {
     const people = new Map();
     const missing = [];
     for (const day of days) {
@@ -206,7 +229,7 @@ function makeView(events,date) {
   const lastPlan = events.filter(event => event.action === 'plan' && event.date < date
     && new Date(event.date).getUTCDay() === new Date(date).getUTCDay())
     .sort((a,b) => b.date.localeCompare(a.date) || b.revision-a.revision)[0];
-  return {date,week,revision:byDate.at(-1)?.revision || 0,confirmed:byDate.some(event => event.action === 'plan'),
+  return {date,week,salesWeek:weeklySales(events,date),revision:byDate.at(-1)?.revision || 0,confirmed:byDate.some(event => event.action === 'plan'),
     goals,captures,reviews,agreements,suggestions:lastPlan?.data || [], suggestionDate:lastPlan?.date || null};
 }
 
@@ -273,6 +296,10 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
               fail('Una meta con resultado capturado ya no se puede modificar.',409);
             }
           }
+          break;
+        case 'sales-week':
+          if (spec.kind !== 'supervision') fail('La meta de venta semanal corresponde a Supervisión.');
+          data = {quantity:number(body.data?.quantity,0.01)};
           break;
         case 'capture':
           data = cleanCapture(body.data,spec,view.goals);

@@ -126,3 +126,32 @@ test('successful retries return the original receipt in the same test partition'
   assert.equal(retry.data.receipt.sheet,'Prueba cuadernos diarios');
   assert.equal(retry.data.revision,1);
 });
+
+test('Supervisión keeps a weekly target and sums the latest daily sale once per date', async () => {
+  const call = fakeSheets(), handle = handler(call);
+  const sell = {id:'ventas-supervision',area:'supervision',quantity:1000,unit:'MXN',due:'21:00'};
+  const plan = {action:'plan',revision:0,operation:'daily-sale',data:[sell]};
+  const savedPlan = await request(handle,nancy,plan);
+  assert.equal(savedPlan.data.goals[0].title,'Venta total del día');
+  const weekly = await request(handle,nancy,{action:'sales-week',area:'supervision',revision:1,
+    operation:'weekly-sales-goal',data:{quantity:5000}});
+  assert.equal(weekly.data.salesWeek.target,5000);
+  for (const [revision, quantity] of [[2,400.15],[3,450.25]]) {
+    const result = await request(handle,nancy,{action:'capture',area:'supervision',revision,
+      operation:'sale-'+revision,data:{person:'Nancy',checked:[],fields:{},
+        results:{'ventas-supervision':{quantity,at:'20:50'}}}});
+    assert.equal(result.code,200);
+  }
+  const state = (await request(handler(call),nancy)).data;
+  assert.equal(state.salesWeek.total,450.25);
+  assert.equal(state.salesWeek.days.length,1);
+  assert.equal(state.salesWeek.target,5000);
+  const days = [
+    {date:'2026-12-01',revision:1,action:'sales-week',data:{quantity:5000}},
+    {date:'2026-12-02',revision:1,action:'capture',area:'supervision',data:{results:{'ventas-supervision':{quantity:300.10,at:'20:45'}}}},
+    {date:'2026-12-03',revision:1,action:'capture',area:'supervision',data:{results:{'ventas-supervision':{quantity:100.20,at:'20:50'}}}},
+    {date:'2026-12-03',revision:2,action:'capture',area:'supervision',data:{results:{'ventas-supervision':{quantity:101.25,at:'20:55'}}}}
+  ];
+  const {makeView} = require('../lib/supervision/cuadernos');
+  assert.equal(makeView(days,'2026-12-03').salesWeek.total,401.35);
+});

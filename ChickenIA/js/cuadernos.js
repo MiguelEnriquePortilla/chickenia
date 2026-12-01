@@ -10,6 +10,7 @@
   let state, view = 'plan', selected = 'rosticero', busy = false, dirty = false;
   let attempt, feedback;
   const agreementWeeks = new Map();
+  const salesId = 'ventas-supervision';
   if (test) {
     $('cuaderno-back').href += '?test=1';
     $('cuaderno-weekly').href += '?test=1';
@@ -112,7 +113,7 @@
       state = stored;
       attempt = undefined;
       dirty = false;
-      const message = {plan:'Metas confirmadas.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
+      const message = {plan:'Metas confirmadas.', 'sales-week':'Meta semanal de ventas guardada.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
       const confirmation = message+' Sheets: '+receipt.sheet+' · revisión '+receipt.revision+'.';
       feedback = inline ? {action,area,message:confirmation} : undefined;
       render();
@@ -154,15 +155,57 @@
     render();
   };
 
+  function salesOverview(container) {
+    const {details,body} = group('Ventas de Supervisión','supervision',true);
+    const weekly = state.salesWeek;
+    const todayGoal = state.goals.find(goal => goal.id === salesId);
+    const todaySales = state.captures.supervision?.data.results[salesId];
+    const money = value => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(value);
+    body.append(node('p',todayGoal ? 'Meta diaria: '+money(todayGoal.quantity)+' para las '+todayGoal.due : 'Meta diaria sin confirmar.'));
+    if (todayGoal) body.append(node('p',cuadernosResultText({kind:'supervision'},todayGoal,todaySales)));
+    body.append(node('p','Semana del '+weekly.week+' · '+(weekly.target===null?'Sin meta semanal':'Meta: '+money(weekly.target)+' MXN')));
+    body.append(node('p',weekly.days.length
+      ? 'Venta acumulada: '+money(weekly.total)+' MXN · '+weekly.days.length+' día(s) capturado(s).'
+      : 'Todavía no hay ventas diarias capturadas.'));
+    if (weekly.target !== null && weekly.days.length) {
+      body.append(node('p',weekly.total>=weekly.target?'Meta semanal alcanzada.':'Faltan '+money(weekly.target-weekly.total)+' para la meta semanal.'));
+    }
+    container.append(details);
+  }
+  function weeklySalesForm(container) {
+    const {details,body} = group('Meta semanal de ventas','supervision');
+    const form = node('form'), qty = field('Meta semanal (MXN)',state.salesWeek.target,{type:'number',min:0.01,step:'0.01',required:true});
+    const fields = editable(form,() => save('sales-week','supervision',{quantity:Number(qty.input.value)}));
+    fields.append(node('p','Semana del '+state.salesWeek.week+' · lunes a domingo.'),qty.wrapper,button('Guardar meta semanal'));
+    body.append(form);container.append(details);
+  }
   function plan() {
     const form = node('form'), rows = [];
+    const daily = state.goals.find(goal => goal.id === salesId);
+    const amount = field('Meta diaria (MXN)',daily?.quantity,{type:'number',min:0.01,step:'0.01'});
+    const due = field('Hora de corte de la meta diaria',daily?.due,{type:'time'});
     const fields = editable(form,() => {
       const goals = rows.filter(row => row.element.isConnected).map(({id,spec,inputs}) => {
         const fields = Object.fromEntries(Object.entries(inputs).map(([key,item]) => [key,item.input.value.trim()]));
         return {id,area:spec.code,...fields,...(taskKind(spec)?{}:{quantity:Number(fields.quantity)})};
       });
+      if (amount.input.value || due.input.value) {
+        if (!amount.input.value || !due.input.value) {
+          status.textContent = 'Completa la cantidad en pesos y la hora de corte de la meta diaria.';
+          dailyGroup.details.open = true;
+          return;
+        }
+        goals.push({id:salesId,area:'supervision',title:'Venta total del día',quantity:Number(amount.input.value),unit:'MXN',due:due.input.value});
+      }
       save('plan',null,goals);
     });
+    const dailyGroup = group('Meta diaria de ventas','supervision',true);
+    if (state.captures.supervision?.data.results[salesId]) {
+      amount.input.readOnly = true;
+      due.input.readOnly = true;
+    }
+    dailyGroup.body.append(amount.wrapper,due.wrapper);
+    fields.append(dailyGroup.details);
     fields.append(node('p',state.suggestionDate && !state.confirmed
       ? 'Sugerencias del mismo día de la semana: '+state.suggestionDate+'.'
       : 'Confirma las metas de producción, venta, entrega o apoyo de cada área.'));
@@ -195,10 +238,12 @@
       fields.append(details);
     }
     fields.append(button('Confirmar metas'));
+    weeklySalesForm(content);
     content.append(form);
   }
 
   function comparisons(container) {
+    salesOverview(container);
     for (const spec of cuadernosCatalog.filter(area => area.kind !== 'supervision')) {
       const {details,body} = group(spec.name,spec.code);
       const goals = areaGoals(spec);
@@ -262,7 +307,7 @@
         select.append(node('option','Selecciona',{value:''}),node('option','Listo',{value:'ready'}),node('option','Pendiente',{value:'pending'}));
         select.value = result.status || '';label.append(select);body.append(label);values.status = select;
       } else {
-        const quantity = field({sales:'Cantidad vendida',order:'Cantidad entregada'}[spec.kind] || 'Cantidad producida',result.quantity,{type:'number',min:0,step:'0.01'});
+        const quantity = field({sales:'Cantidad vendida',supervision:'Venta total del día (MXN)',order:'Cantidad entregada'}[spec.kind] || 'Cantidad producida',result.quantity,{type:'number',min:0,step:'0.01'});
         body.append(quantity.wrapper);values.quantity = quantity.input;
       }
       const at = field({order:'Hora de entrega',cleaning:'Hora del registro',support:'Hora del registro'}[spec.kind] || 'Hora del corte',result.at,{type:'time'});
