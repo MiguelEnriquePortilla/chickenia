@@ -3,6 +3,7 @@
 
 const {isDeepStrictEqual} = require('node:util');
 const {scryptSync, timingSafeEqual} = require('node:crypto');
+const {setTimeout: wait} = require('node:timers/promises');
 const auth = require('../inventory-auth');
 const sheets = require('../google-sheets').bind(null, '1wt9X9si6vuDK9Q1HX43BdHgOzuH5zrU5tBO0DjyBjG4');
 const catalog = require('../../js/cuadernos-catalog');
@@ -132,7 +133,17 @@ function createStore(call = sheets, test = false) {
       throw error;
     }
   }
-  return {read,append};
+  async function confirm(event) {
+    for (const delay of [0,150,450]) {
+      if (delay) await wait(delay);
+      const records = await read();
+      const written = records.find(row => row.date === event.date && row.revision === event.revision);
+      if (written && isDeepStrictEqual(written,event)) return records;
+      if (written) fail('Otra persona modificó el día. Recarga antes de guardar.',409);
+    }
+    fail('Google Sheets todavía no devuelve este registro. Reintenta el mismo guardado.',503);
+  }
+  return {read,append,confirm};
 }
 
 const evaluationStart = '2026-12-02';
@@ -179,8 +190,8 @@ function makeView(events,date) {
   const week = weekStart(date);
   for (const event of byDate) {
     if (event.action === 'capture') {
+      if (!isDeepStrictEqual(captures[event.area]?.data,event.data)) delete reviews[event.area];
       captures[event.area] = {data:event.data,actor:event.actor,at:event.at};
-      delete reviews[event.area];
     }
     if (event.action === 'verify') reviews[event.area] = {data:event.data,actor:event.actor,at:event.at};
   }
@@ -216,7 +227,10 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
         if (!String(req.headers['content-type'] || '').startsWith('application/json')) fail('Se requiere JSON.',415);
         if (Buffer.byteLength(JSON.stringify(body)) > 30000) fail('El registro supera el tamaño permitido.',413);
       }
-      const test = (req.method === 'GET' ? req.query?.test : body.test) === '1';
+      const test = req.query?.test === '1';
+      if (req.method === 'POST' && test !== (body.test === '1')) {
+        fail('El modo del formulario cambió. Recarga antes de guardar.',409);
+      }
       if (test && user.id !== 'miguel') fail('Prueba disponible para Dirección.',403);
       const now = clock();
       const today = formatter.format(now);
@@ -233,8 +247,18 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
       if (req.method === 'GET') return res.status(200).json(response(view));
       if (!(date === today || test)) fail('El historial es de consulta. Registra el turno actual.',409);
       if (!validId(body.operation) || !Number.isSafeInteger(body.revision) || body.revision < 0) fail('Registro o revisión inválidos.');
-      if (events.some(event => event.date === date && event.operation === body.operation && event.actorId === user.id)) {
-        return res.status(200).json(response(view));
+      function saved(records,event) {
+        // A receipt is only built from a record read out of the same Sheets partition as GET.
+        const mode = test ? 'test' : 'live';
+        const receipt = {mode, sheet:tabs[mode].title, date:event.date, revision:event.revision,
+          operation:event.operation, area:event.area, action:event.action, at:event.at, week:event.week || null};
+        console.info('Cuadernos confirmado en Sheets:',mode,event.date,event.action,event.area,event.operation);
+        return res.status(200).json({...response(makeView(records,date),records),receipt});
+      }
+      const previous = events.find(event => event.date === date && event.operation === body.operation && event.actorId === user.id);
+      if (previous) {
+        if (previous.action !== body.action || previous.area !== (body.area || '')) fail('La operación ya se usó.',409);
+        return saved(events,previous);
       }
       if (body.revision !== view.revision) fail('Otra persona modificó el día. Recarga antes de guardar.',409);
       const spec = catalog.find(area => area.code === body.area);
@@ -252,7 +276,6 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
           break;
         case 'capture':
           data = cleanCapture(body.data,spec,view.goals);
-          if (isDeepStrictEqual(data,view.captures[spec.code]?.data)) return res.status(200).json(response(view));
           break;
         case 'verify':
           if (spec.kind === 'supervision') authorizeDirection(user,body.password);
@@ -274,7 +297,7 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
       const event = {date,revision:view.revision+1,operation:body.operation,area:spec?.code || '',action:body.action,
         data,...(week?{week}:{}),actor:user.name,actorId:user.id,at:now.toISOString()};
       await store.append(event);
-      return res.status(200).json(response(makeView([...events,event],date),[...events,event]));
+      return saved(await store.confirm(event),event);
     } catch (error) {
       if (!error.status) console.error('Cuadernos Sheets request failed:',error.http || error.name);
       return res.status(error.status || 503).json({error:error.status ? error.message : 'No se pudo conectar con Drive. Conserva tu captura y vuelve a intentar.'});

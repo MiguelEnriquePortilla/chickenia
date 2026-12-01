@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {createHandler,createStore} = require('../lib/supervision/cuadernos');
 const catalog = require('../js/cuadernos-catalog');
 
-function fakeSheets() {
+function fakeSheets({dropWrites = false} = {}) {
   let tab;
   const locks = new Set(), rows = [];
   const bad = () => Object.assign(new Error('Sheets HTTP 400'),{http:400});
@@ -25,7 +25,7 @@ function fakeSheets() {
         if (locks.has(name)) throw bad();
         locks.add(name);
       }
-      if (request.appendCells) rows.push(request.appendCells.rows[0].values.map(cell=>cell.userEnteredValue.stringValue));
+      if (request.appendCells && !dropWrites) rows.push(request.appendCells.rows[0].values.map(cell=>cell.userEnteredValue.stringValue));
     }
     return {};
   };
@@ -41,8 +41,8 @@ function handler(call) {
       if(user.id!=='miguel'||password!=='verified-for-test') throw Object.assign(Error('Dirección requerida.'),{status:403});
     }});
 }
-function request(handle, user, body, date=day) {
-  const req = {method:body?'POST':'GET',headers,query:{date},user,body:body?{date,...body}:undefined};
+function request(handle, user, body, date=day, query={}) {
+  const req = {method:body?'POST':'GET',headers,query:{date,...query},user,body:body?{date,...body}:undefined};
   const response = {code:0,setHeader(){},status(code){this.code=code;return this;},json(data){return {code:this.code,data};}};
   return handle(req,response);
 }
@@ -52,7 +52,10 @@ test('nine notebooks, saved Sheets revisions, direction review and weekly agreem
   assert.equal((await request(handle,nancy)).data.revision,0);
   const order = {id:'pollos',area:'rosticero',title:'Pollo',quantity:4,unit:'pollos',due:'10:30'};
   const plan = {action:'plan',revision:0,operation:'plan-1',data:[order]};
-  assert.equal((await request(handle,nancy,plan)).code,200);
+  const first = await request(handle,nancy,plan);
+  assert.equal(first.code,200);
+  assert.equal(first.data.receipt.operation,'plan-1');
+  assert.equal(first.data.receipt.sheet,'Cuadernos diarios');
   assert.equal((await request(handler(call),nancy,plan)).data.revision,1);
   const capture = {action:'capture',area:'rosticero',revision:1,operation:'captura-1',
     data:{person:'Operador de prueba',checked:['1-1'],fields:{},results:{pollos:{quantity:3,at:'10:30'}}}};
@@ -100,4 +103,26 @@ test('first weekly report starts Wednesday and is printable after its Sunday clo
   assert.deepEqual(cocina.people.map(person=>[person.name,person.days.length]),[['Ana',2],['Otra persona',1]]);
   assert.equal(cocina.people[0].days[0].review.data.status,'verified');
   assert.equal(cocina.agreement.data.agreement,'Preparar insumos de la primera tanda.');
+});
+
+test('a Sheets write acknowledgment without a readback never returns success', async () => {
+  const call = fakeSheets({dropWrites:true});
+  const handle = handler(call);
+  const plan = {action:'plan',revision:0,operation:'missing-write',data:[],test:'1'};
+  assert.equal((await request(handle,miguel,plan)).code,409);
+  const unconfirmed = await request(handle,miguel,plan,day,{test:'1'});
+  assert.equal(unconfirmed.code,503);
+  assert.match(unconfirmed.data.error,/todavía no devuelve este registro/);
+  assert.equal((await request(handler(call),miguel,null,day,{test:'1'})).data.revision,0);
+});
+test('successful retries return the original receipt in the same test partition', async () => {
+  const call = fakeSheets(), handle = handler(call);
+  const plan = {action:'plan',revision:0,operation:'same-operation',data:[],test:'1'};
+  const original = await request(handle,miguel,plan,day,{test:'1'});
+  const retry = await request(handler(call),miguel,plan,day,{test:'1'});
+  assert.equal(retry.code,200);
+  assert.deepEqual(retry.data.receipt,original.data.receipt);
+  assert.equal(retry.data.receipt.mode,'test');
+  assert.equal(retry.data.receipt.sheet,'Prueba cuadernos diarios');
+  assert.equal(retry.data.revision,1);
 });

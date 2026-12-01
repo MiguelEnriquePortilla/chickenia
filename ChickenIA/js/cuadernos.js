@@ -101,13 +101,22 @@
     (inline || status).textContent = 'Guardando en ChicanIA…';
     retry.hidden = true;
     try {
-      state = await request({action,area,data,password,week,operation:attempt.id,date:state.date,revision:state.revision,...(test?{test:'1'}:{})});
+      const pending = {action,area,data,password,week,operation:attempt.id,date:state.date,revision:state.revision,...(test?{test:'1'}:{})};
+      const stored = await request(pending);
+      const receipt = stored.receipt;
+      if (receipt?.operation !== pending.operation || receipt.action !== action || receipt.date !== pending.date
+          || receipt.area !== (area || '') || receipt.mode !== (test ? 'test' : 'live')
+          || (week && receipt.week !== week)) {
+        throw new Error('Falta el comprobante de Google Sheets. Vuelve a intentar el mismo guardado.');
+      }
+      state = stored;
       attempt = undefined;
       dirty = false;
       const message = {plan:'Metas confirmadas.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
-      feedback = inline ? {action,area,message} : undefined;
+      const confirmation = message+' Sheets: '+receipt.sheet+' · revisión '+receipt.revision+'.';
+      feedback = inline ? {action,area,message:confirmation} : undefined;
       render();
-      if (!inline) status.textContent = message;
+      if (!inline) status.textContent = confirmation;
     } catch (error) {
       (inline || status).textContent = error.message;
       if (inline && error.status === 409) {
