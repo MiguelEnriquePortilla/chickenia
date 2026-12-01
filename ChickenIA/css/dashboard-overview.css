@@ -1,3 +1,18 @@
+.dashboard-feed .dashboard-title {
+  max-width: 900px;
+  margin: 24px auto 0;
+  padding-inline: 24px;
+  font-size: clamp(1.65rem, 4vw, 2.4rem);
+  line-height: 1.15;
+}
+.dashboard-feed .dashboard-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--home-muted);
+  font-size: .875rem;
+  text-underline-offset: 4px;
+}
 .dashboard-overview {
   display: grid;
   gap: 16px;
@@ -57,6 +72,9 @@
 #overview-inventory-detail dl > div { display: flex; justify-content: space-between; gap: 8px; padding-block: 5px; }
 #overview-inventory-detail dd { flex: none; margin: 0; font-weight: 650; }
 #overview-inventory-detail a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+@media (max-width: 760px) {
+  .dashboard-feed .dashboard-title { padding-inline: 14px; }
+}
 @media (max-width: 620px) {
   .overview-cards, #overview-inventory-detail { grid-template-columns: minmax(0, 1fr); }
   .dashboard-feed .overview-card > summary { min-height: 0; }

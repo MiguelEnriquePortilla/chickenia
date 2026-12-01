@@ -47,58 +47,6 @@ function applyTheme(theme) {
   else document.documentElement.removeAttribute('data-theme');
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
 }
-function toggleTheme() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  applyTheme(isDark ? 'light' : 'dark');
-  closeCornerMenu();
-}
-
-// --- Menú ☰/⋮ de la esquina ---
-function initCornerMenu() {
-  const btn = $('#corner-menu-btn');
-  const panel = $('#corner-menu-panel');
-  if (!btn || !panel) return;
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (panel.classList.contains('open')) {
-      closeCornerMenu();
-    } else {
-      panel.classList.add('open');
-      panel.inert = false;
-      btn.setAttribute('aria-expanded', 'true');
-    }
-  });
-  document.addEventListener('click', (e) => {
-    if (panel.classList.contains('open') && !panel.contains(e.target) && e.target !== btn) closeCornerMenu();
-  });
-  $('#menu-expand-all')?.addEventListener('click', () => {
-    setCollapsible('areas-toggle', 'areas', true);
-    setCollapsible('movements-toggle', 'movements', true);
-    closeCornerMenu();
-  });
-  $('#menu-collapse-all')?.addEventListener('click', () => {
-    setCollapsible('areas-toggle', 'areas', false);
-    setCollapsible('movements-toggle', 'movements', false);
-    closeCornerMenu();
-  });
-  $('#menu-dark-toggle')?.addEventListener('click', toggleTheme);
-  $('#menu-logout')?.addEventListener('click', async () => {
-    try {
-      const response=await fetch('/api/inventory?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-      if(!response.ok)throw new Error('No se pudo cerrar sesión. Reintenta.');
-      location.reload();
-    }catch(e){alert(e.message);}
-  });
-}
-function closeCornerMenu() {
-  const btn = $('#corner-menu-btn');
-  const panel = $('#corner-menu-panel');
-  if (!panel || !panel.classList.contains('open')) return;
-  panel.classList.remove('open');
-  panel.inert = true;
-  btn?.setAttribute('aria-expanded', 'false');
-}
-
 async function api(path) {
   const res = await fetch('/api/' + path);
   if (!res.ok) {
@@ -110,8 +58,6 @@ async function api(path) {
 
 async function init() {
   applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
-  initCornerMenu();
-  AreaNavigation.mount(document.getElementById('app-content'),selectDashboardArea);
   initCriticalChip();
   initCollapsible('areas-toggle', 'areas');
   initCollapsible('movements-toggle', 'movements');
@@ -266,23 +212,8 @@ function initCriticalChip() {
   });
 }
 
-let latestAreaSummary;
-function selectDashboardArea(code) {
-  if(!latestAreaSummary)return;
-  document.querySelectorAll('.area-bar-row').forEach(row=>row.hidden=code!=='general'&&row.dataset.areaCode!==code);
-  const current=latestAreaSummary.areas.find(a=>a.area_code===code);
-  document.querySelector('.overall-score-label').textContent=code==='general'?'Cumplimiento del día':'Cumplimiento del área';
-  document.getElementById('overall-score').textContent=code==='general'?latestAreaSummary.overall_score+'%':current?current.score+'%':'\u2014';
-  renderCriticalPending($('#critical-pending'),code==='general'?latestAreaSummary.critical_pending:latestAreaSummary.critical_pending.filter(p=>p.area_name===current?.area_name));
-  document.getElementById('dashboard-area-empty')?.remove();
-  if(code!=='general') {
-    setCollapsible('areas-toggle','areas',true);
-    if(!current)document.getElementById('areas-card').insertAdjacentHTML('beforeend','<p id="dashboard-area-empty">Esta área todavía no tiene indicadores de supervisión cargados.</p>');
-  }
-}
 function renderSummary(summary) {
   ChickenFeedback.summary(summary);
-  latestAreaSummary=summary;
   $('#overall-score').textContent = summary.overall_score + '%';
   $('#areas').innerHTML = `<div class="collapsible-inner">${summary.areas
     .map(
@@ -305,7 +236,6 @@ function renderSummary(summary) {
 
   renderCriticalPending($('#critical-pending'), summary.critical_pending);
 
-  AreaNavigation.mount(document.getElementById('app-content'),selectDashboardArea);
 }
 
 function renderMovements(movements) {

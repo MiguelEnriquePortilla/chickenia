@@ -47,9 +47,8 @@ try:
   page.locator('[data-pending-first]').uncheck()
   expect(cards.first).to_contain_text('Cocina')
   assert 'date=2026-09-26' in cards.first.locator('.feed-actions a').get_attribute('href')
-  expect(page.locator('.primary-navigation a[data-module-path="/proteinas-movil.html"]')).to_have_count(0)
-  expect(page.locator('.primary-navigation a[data-module-path="/proteinas.html"]')).to_have_count(1)
-  expect(page.locator('.primary-navigation a[data-module-path="/rastro.html"]')).to_have_count(1)
+  expect(page.locator('.area-sidebar,.sidebar-toggle,.corner-menu')).to_have_count(0)
+  expect(page.get_by_role('link',name='Inicio',exact=True)).to_have_attribute('href','/')
   expect(host.locator('table')).to_have_count(0)
   page.locator('#resumen-informes-anteriores>summary').click()
   page.locator('#resumen-proteins>summary').click()
@@ -68,7 +67,7 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    if width<761:
     expect(page.locator('#app-content')).to_have_css('padding-left','0px')
-    page.locator('.sidebar-toggle').click();expect(page.locator('.primary-navigation')).to_be_visible();page.locator('.summary-tree a').last.click();expect(page.locator('#resumen-cedis')).to_have_attribute('open','');expect(page.locator('#date-input')).to_have_value('2026-09-26')
+    page.evaluate("location.hash = 'resumen-cedis'");expect(page.locator('#resumen-cedis')).to_have_attribute('open','');expect(page.locator('#date-input')).to_have_value('2026-09-26')
    out=ROOT/'.local/dashboard-feed';out.mkdir(parents=True,exist_ok=True)
    page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(out/f'feed-{width}.png'))
   page.locator('#resumen-proteins').evaluate('(section) => section.open = true');host.scroll_into_view_if_needed()
@@ -81,6 +80,6 @@ try:
   assert not errors,errors
   assert not writes,writes
   browser.close()
- print('PASS: vertical cards, Mobile hidden, Sucursal and CEDIS retained, real balances, empty dates, week details, 320/390/1440, sidebar and dark theme. No production writes.')
+ print('PASS: vertical cards, Mobile hidden, Sucursal and CEDIS retained, real balances, empty dates, week details, 320/390/1440, standalone header and dark theme. No production writes.')
 finally:
  proc.terminate();proc.wait(timeout=15)

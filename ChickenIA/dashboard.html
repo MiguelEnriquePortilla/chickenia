@@ -26,17 +26,16 @@
 <script src="/js/cedis.js" defer></script>
 <script src="/js/dashboard-overview.js" defer></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/area-navigation.css">
 <link rel="stylesheet" href="/css/supervision-workspace.css">
-<script src="/js/area-navigation.js"></script>
 <link rel="stylesheet" href="/css/feedback.css">
 <script src="/js/feedback.js"></script>
 <link rel="stylesheet" href="/css/refined.css">
-<script src="/js/refined.js" defer></script>
-<link rel="stylesheet" href="/css/polish.css"><script defer src="/js/nav-polish.js"></script><link rel="stylesheet" href="/css/shared-shell.css"><script defer src="/js/shared-shell.js"></script><link rel="stylesheet" href="/css/equipo-share.css"><link rel="stylesheet" href="/css/dashboard-feed.css">
+<link rel="stylesheet" href="/css/polish.css"><link rel="stylesheet" href="/css/equipo-share.css"><link rel="stylesheet" href="/css/dashboard-feed.css">
+<link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="/css/brand-theme.css">
 <link rel="stylesheet" href="/css/dashboard-overview.css">
 </head>
-<body class="points-active dashboard-feed">
+<body class="home-page points-active dashboard-feed">
 
 <div id="password-gate" class="password-gate">
   <div class="mascot-badge">
@@ -48,24 +47,17 @@
 </div>
 
 <div id="app-content" hidden>
-<header class="app-header">
-  <div class="mascot-badge mascot-badge--small">
-    <img src="https://www.chicanito.app/assets/brand/logo-badge.jpg" alt="Chicanito" />
-  </div>
-  <a href="/index.html" class="brand wordmark on-dark"><span class="w-chicken">Chicken</span> <span class="w-chican">Chican</span><span class="w-ia">IA</span></a>
-  <span class="page-title">Resumen del día</span><a class="nav-return dashboard-home" href="/" aria-label="Inicio"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 10l9-7 9 7 M5 9v12h14V9 M9 21v-8h6v8"/></svg>Inicio</a>
-  <div class="corner-menu">
-    <button id="corner-menu-btn" class="corner-menu-btn" aria-label="Más opciones" aria-expanded="false">⋮</button>
-    <div id="corner-menu-panel" class="corner-menu-panel" inert>
-      <button id="menu-expand-all" type="button">Expandir todo</button>
-      <button id="menu-collapse-all" type="button">Colapsar todo</button>
-      <hr />
-      <button id="menu-dark-toggle" type="button">🌙 Modo oscuro</button>
-      <hr />
-      <button id="menu-logout" type="button">Cerrar sesión</button>
+<header class="home-header daily-header">
+  <div class="home-brand">
+    <img src="/icons/sello-2026.png" width="42" height="42" alt="">
+    <div class="chicania-wordmark">
+      <span>Chicken Chican<strong class="brand-ia">IA</strong></span>
+      <span class="chicania-credit">powered by <strong>fudiGPT</strong></span>
     </div>
   </div>
+  <a class="dashboard-home" href="/">Inicio</a>
 </header>
+<h1 class="dashboard-title">Resumen del d&iacute;a</h1>
 
 <div class="controls-bar">
   <label>Fecha
