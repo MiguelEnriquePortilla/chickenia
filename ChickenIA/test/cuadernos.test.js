@@ -73,3 +73,31 @@ test('nine notebooks, saved Sheets revisions, direction review and weekly agreem
   assert.equal(reopened.week,'2026-11-30');
   assert.equal((await request(handle,nancy,{...capture,operation:'stale',revision:1})).code,409);
 });
+
+test('first weekly report starts Wednesday and is printable after its Sunday close', () => {
+  const {weeklyReport} = require('../lib/supervision/cuadernos');
+  const capture = (date, person, revision) => ({
+    date,revision,action:'capture',area:'cocina',actor:'NANCY',at:date+'T16:00:00Z',
+    data:{person,checked:['1-1'],fields:{},results:{}}
+  });
+  const events = [
+    capture('2026-12-01','Fuera del corte',1),
+    capture('2026-12-02','Ana',1),
+    capture('2026-12-04','ANA',1),
+    capture('2026-12-06','Otra persona',1),
+    {date:'2026-12-02',revision:2,action:'verify',area:'cocina',actor:'NANCY',
+      at:'2026-12-02T17:00:00Z',data:{status:'verified',note:''}},
+    {date:'2026-12-07',week:'2026-11-30',revision:1,action:'agreement',area:'cocina',
+      actor:'NANCY',at:'2026-12-07T18:00:00Z',data:{agreement:'Preparar insumos de la primera tanda.'}}
+  ];
+  assert.throws(() => weeklyReport(events,'2026-12-06','2026-12-06'),{status:409});
+  const report = weeklyReport(events,'2026-12-06','2026-12-07');
+  assert.equal(report.from,'2026-12-02');
+  assert.equal(report.to,'2026-12-06');
+  assert.equal(report.delivery,'2026-12-07');
+  assert.equal(report.dates.length,5);
+  const cocina=report.areas.find(area=>area.code==='cocina');
+  assert.deepEqual(cocina.people.map(person=>[person.name,person.days.length]),[['Ana',2],['Otra persona',1]]);
+  assert.equal(cocina.people[0].days[0].review.data.status,'verified');
+  assert.equal(cocina.agreement.data.agreement,'Preparar insumos de la primera tanda.');
+});

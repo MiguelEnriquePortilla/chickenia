@@ -9,7 +9,11 @@
   const retry = $('cuaderno-retry');
   let state, view = 'plan', selected = 'rosticero', busy = false, dirty = false;
   let attempt, feedback;
-  if (test) $('cuaderno-back').href += '?test=1';
+  const agreementWeeks = new Map();
+  if (test) {
+    $('cuaderno-back').href += '?test=1';
+    $('cuaderno-weekly').href += '?test=1';
+  }
 
   function node(tag, value = '', attributes = {}) {
     const result = document.createElement(tag);
@@ -89,15 +93,15 @@
       retry.hidden = false;
     } finally { disable(false); }
   }
-  async function save(action, area, data, password, inline) {
+  async function save(action, area, data, password, inline, week) {
     if (busy || !state.canWrite) return;
-    const fingerprint = JSON.stringify({action,area,data,revision:state.revision,date:state.date});
+    const fingerprint = JSON.stringify({action,area,data,week,revision:state.revision,date:state.date});
     if (attempt?.fingerprint !== fingerprint) attempt = {fingerprint,id:crypto.randomUUID()};
     disable(true);
     (inline || status).textContent = 'Guardando en ChicanIA…';
     retry.hidden = true;
     try {
-      state = await request({action,area,data,password,operation:attempt.id,date:state.date,revision:state.revision,...(test?{test:'1'}:{})});
+      state = await request({action,area,data,password,week,operation:attempt.id,date:state.date,revision:state.revision,...(test?{test:'1'}:{})});
       attempt = undefined;
       dirty = false;
       const message = {plan:'Metas confirmadas.',capture:'Captura guardada.',verify:'Verificación guardada.',agreement:'Mejora semanal guardada.'}[action];
@@ -185,29 +189,13 @@
     content.append(form);
   }
 
-  function resultText(spec,goal,result) {
-    if (!result) return 'Pendiente de captura.';
-    if (taskKind(spec)) {
-      const label = result.status === 'ready' ? (result.at <= goal.due ? 'Listo a tiempo' : 'Listo después de la hora acordada') : 'Pendiente';
-      return label+' · '+result.at+(result.note?' · '+result.note:'');
-    }
-    const summary = result.quantity+' '+goal.unit+' a las '+result.at+'. ';
-    if (result.quantity < goal.quantity) {
-      const action = spec.kind === 'sales' ? 'vender' : spec.kind === 'order' ? 'entregar' : 'producir';
-      return summary+'Faltaron '+Number((goal.quantity-result.quantity).toFixed(2))+' por '+action+' al corte.';
-    }
-    const time = result.completedAt || result.at;
-    if (time <= goal.due) return summary+'Meta cumplida a tiempo.';
-    if (result.completedAt || spec.kind === 'order') return summary+'Meta completada después de la hora acordada.';
-    return summary+'Meta alcanzada al corte. Falta la hora exacta para saber si se cumplió a tiempo.';
-  }
   function comparisons(container) {
     for (const spec of cuadernosCatalog.filter(area => area.kind !== 'supervision')) {
       const {details,body} = group(spec.name,spec.code);
       const goals = areaGoals(spec);
       if (!goals.length) body.append(node('p','Sin metas confirmadas.'));
       for (const goal of goals) body.append(node('h3',goalName(goal)),node('p',assignment(goal)),
-        node('p',resultText(spec,goal,state.captures[spec.code]?.data.results[goal.id])));
+        node('p',cuadernosResultText(spec,goal,state.captures[spec.code]?.data.results[goal.id])));
       container.append(details);
     }
   }
@@ -317,7 +305,7 @@
     for (const [key,label] of spec.fields) if (capture.data.fields[key]) container.append(node('p',label+': '+capture.data.fields[key]));
     for (const goal of areaGoals(spec)) {
       container.append(node('h3',goalName(goal)),node('p',assignment(goal)),
-        node('p',resultText(spec,goal,capture.data.results[goal.id])));
+        node('p',cuadernosResultText(spec,goal,capture.data.results[goal.id])));
     }
     if (spec.kind === 'supervision') {
       const summary = group('Metas y resultados por área',spec.code);
@@ -339,8 +327,19 @@
   }
 
   function agreement(spec,container) {
-    const saved = state.agreements[spec.code];
-    container.append(node('p','Semana del '+state.week));
+    const activeWeek = agreementWeeks.get(spec.code) === state.previousWeek ? state.previousWeek : state.week;
+    const saved = (activeWeek === state.week ? state.agreements : state.previousAgreements)[spec.code];
+    const weekPicker = node('select','',{'aria-label':'Semana de la mejora'});
+    for (const week of [state.week,state.previousWeek]) weekPicker.append(node('option','Semana del '+week,{value:week}));
+    weekPicker.value = activeWeek;
+    weekPicker.onchange = () => {
+      if (!discard()) {weekPicker.value=activeWeek;return;}
+      agreementWeeks.set(spec.code,weekPicker.value);
+      dirty=false;
+      container.replaceChildren();
+      agreement(spec,container);
+    };
+    container.append(weekPicker);
     const savedLabel = saved?.data.agreement ? 'Acuerdo guardado' : 'Nota de mejora guardada';
     container.append(node('p',saved
       ? savedLabel+' · '+saved.actor+' · '+savedTime(saved.at)
@@ -348,7 +347,7 @@
     const form = node('form'), inputs = {};
     let password;
     const notice = saveNotice(spec,'agreement');
-    const fields = editable(form,() => save('agreement',spec.code,Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value])),password?.value,notice));
+    const fields = editable(form,() => save('agreement',spec.code,Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value])),password?.value,notice,activeWeek));
     for (const [key,label] of [['seen','Lo que vi'],['proposal','Lo que propongo probar'],['agreement','Lo que acordamos hacer']]) {
       const item = field(label,saved?.data[key],{type:'textarea',max:700});fields.append(item.wrapper);inputs[key]=item.input;
     }

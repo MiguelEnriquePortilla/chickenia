@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Evaluación semanal · Chicken ChicanIA</title>
+  <link rel="icon" href="/icons/chicania-launch-32.png">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/equipo-checklist.css">
+  <link rel="stylesheet" href="/css/equipo-share.css">
+  <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/supervision-workspace.css">
+  <script defer src="/js/refined.js"></script>
+  <link rel="stylesheet" href="/css/cuadernos.css">
+  <script defer src="/js/cuadernos-catalog.js"></script>
+  <script defer src="/js/cuadernos-result.js"></script>
+  <script defer src="/js/cuadernos-semanal.js"></script>
+</head>
+<body class="supervision-workspace">
+  <header class="daily-header supervision-top">
+    <a href="/" class="supervision-brand">
+      <img src="/icons/sello-2026.png" alt="" width="36" height="36">
+      <span class="chicania-wordmark"><span>Chicken Chican<span class="brand-ia">IA</span></span><span class="chicania-credit">powered by <strong>fudiGPT</strong></span></span>
+    </a>
+  </header>
+  <main class="equipo-checklist" id="cuadernos-app">
+    <div class="cuaderno-report-controls">
+      <a href="/cuadernos.html" id="weekly-back">Metas y cuadernos</a>
+      <h1>Evaluación semanal</h1>
+      <label>Domingo de cierre <input id="weekly-date" type="date" min="2026-12-06"></label>
+      <label>Área <select id="weekly-area"></select></label>
+      <label>Colaborador <select id="weekly-person"></select></label>
+      <button type="button" id="weekly-print" disabled>Imprimir reporte</button>
+    </div>
+    <p id="weekly-status" role="status" aria-live="polite"></p>
+    <div id="weekly-report"></div>
+  </main>
+</body>
+</html>

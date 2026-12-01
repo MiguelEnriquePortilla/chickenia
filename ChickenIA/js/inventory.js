@@ -50,7 +50,7 @@
     const next=new URLSearchParams(window.location.search).get('next');
     if(next){
       const destination=new URL(next,window.location.origin);
-      if(destination.origin===window.location.origin&&['/dashboard.html','/preguntale.html','/supervision.html','/evaluacion-equipo.html','/cuadernos.html','/captura.html','/rastro.html','/proteinas.html','/proteinas-movil.html','/produccion-diaria.html'].includes(destination.pathname)){
+      if(destination.origin===window.location.origin&&['/dashboard.html','/preguntale.html','/supervision.html','/evaluacion-equipo.html','/cuadernos.html','/cuadernos-semanal.html','/captura.html','/rastro.html','/proteinas.html','/proteinas-movil.html','/produccion-diaria.html'].includes(destination.pathname)){
         await api('session');
         window.location.replace(destination.href);
         return;

@@ -135,6 +135,43 @@ function createStore(call = sheets, test = false) {
   return {read,append};
 }
 
+const evaluationStart = '2026-12-02';
+function shiftDay(date, offset) {
+  const value = new Date(date+'T00:00:00Z');
+  value.setUTCDate(value.getUTCDate()+offset);
+  return value.toISOString().slice(0,10);
+}
+function weeklyReport(events, sunday, today) {
+  if (!validDate(sunday) || new Date(sunday+'T00:00:00Z').getUTCDay() !== 0 || sunday < evaluationStart) {
+    fail('Selecciona un domingo de cierre válido.');
+  }
+  if (sunday >= today) fail('El reporte se puede emitir a partir del lunes siguiente.',409);
+  const monday = weekStart(sunday);
+  const from = monday < evaluationStart ? evaluationStart : monday;
+  const dates = [];
+  for (let day=from; day<=sunday; day=shiftDay(day,1)) dates.push(day);
+  const scoped = events.filter(event => event.date >= from && event.date <= sunday
+    || event.action === 'agreement' && event.week === monday);
+  const days = dates.map(date => makeView(scoped,date));
+  const agreements = days.at(-1).agreements;
+  return {from,to:sunday,delivery:shiftDay(sunday,1),dates,areas:catalog.map(spec => {
+    const people = new Map();
+    const missing = [];
+    for (const day of days) {
+      const capture = day.captures[spec.code];
+      if (!capture) {missing.push(day.date);continue;}
+      const person = capture.data.person;
+      const key = person.toLocaleLowerCase('es-MX').replace(/\s+/g,' ');
+      if (!people.has(key)) people.set(key,{name:person,days:[]});
+      people.get(key).days.push({date:day.date,checked:capture.data.checked,fields:capture.data.fields,
+        results:capture.data.results,goals:day.goals.filter(goal=>goal.area===spec.code),
+        review:day.reviews[spec.code] || null});
+    }
+    return {code:spec.code,missing,people:[...people.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')),
+      agreement:agreements[spec.code] || null};
+  })};
+}
+
 function makeView(events,date) {
   const byDate = events.filter(event => event.date === date).sort((a,b) => a.revision-b.revision);
   const goals = byDate.findLast(event => event.action === 'plan')?.data || [];
@@ -148,7 +185,7 @@ function makeView(events,date) {
     if (event.action === 'verify') reviews[event.area] = {data:event.data,actor:event.actor,at:event.at};
   }
   for (const event of events) {
-    if (event.action === 'agreement' && weekStart(event.date) === week) {
+    if (event.action === 'agreement' && (event.week || weekStart(event.date)) === week) {
       const old = agreements[event.area];
       if (!old || event.date > old.date || (event.date === old.date && event.revision > old.revision)) {
         agreements[event.area] = {data:event.data,actor:event.actor,at:event.at,date:event.date,revision:event.revision};
@@ -187,8 +224,12 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
       if (!validDate(date) || date > today) fail('Elige una fecha válida.');
       const store = storeFor(test);
       const events = await store.read();
+      if (req.method === 'GET' && req.query?.report) {
+        return res.status(200).json(weeklyReport(events,req.query.report,today));
+      }
       const view = makeView(events,date);
-      const response = state => ({...state,today,actor:user.name,direction:['miguel','lilian'].includes(user.id),canWrite:date === today || test});
+      const response = (state, records = events) => ({...state,previousWeek:shiftDay(state.week,-7),
+        previousAgreements:makeView(records,shiftDay(state.week,-7)).agreements,today,actor:user.name,direction:['miguel','lilian'].includes(user.id),canWrite:date === today || test});
       if (req.method === 'GET') return res.status(200).json(response(view));
       if (!(date === today || test)) fail('El historial es de consulta. Registra el turno actual.',409);
       if (!validId(body.operation) || !Number.isSafeInteger(body.revision) || body.revision < 0) fail('Registro o revisión inválidos.');
@@ -198,7 +239,7 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
       if (body.revision !== view.revision) fail('Otra persona modificó el día. Recarga antes de guardar.',409);
       const spec = catalog.find(area => area.code === body.area);
       if (body.action !== 'plan' && !spec) fail('Área inválida.');
-      let data;
+      let data, week;
       switch (body.action) {
         case 'plan':
           data = cleanGoals(body.data);
@@ -221,6 +262,8 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
           if (data.status === 'correction' && !data.note) fail('Escribe qué queda por corregir.');
           break;
         case 'agreement':
+          week = body.week || weekStart(date);
+          if (![weekStart(date),shiftDay(weekStart(date),-7)].includes(week)) fail('Selecciona esta semana o la anterior.');
           if (spec.kind === 'supervision') authorizeDirection(user,body.password);
           data = {seen:text(body.data?.seen ?? ''),proposal:text(body.data?.proposal ?? ''),agreement:text(body.data?.agreement ?? '')};
           if (!Object.values(data).some(Boolean)) fail('Escribe una nota o el acuerdo de la charla.');
@@ -229,13 +272,13 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
           fail('Acción inválida.');
       }
       const event = {date,revision:view.revision+1,operation:body.operation,area:spec?.code || '',action:body.action,
-        data,actor:user.name,actorId:user.id,at:now.toISOString()};
+        data,...(week?{week}:{}),actor:user.name,actorId:user.id,at:now.toISOString()};
       await store.append(event);
-      return res.status(200).json(response(makeView([...events,event],date)));
+      return res.status(200).json(response(makeView([...events,event],date),[...events,event]));
     } catch (error) {
       if (!error.status) console.error('Cuadernos Sheets request failed:',error.http || error.name);
       return res.status(error.status || 503).json({error:error.status ? error.message : 'No se pudo conectar con Drive. Conserva tu captura y vuelve a intentar.'});
     }
   };
 }
-module.exports = {createHandler,createStore,makeView};
+module.exports = {createHandler,createStore,makeView,weeklyReport};

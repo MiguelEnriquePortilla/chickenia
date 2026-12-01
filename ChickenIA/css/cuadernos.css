@@ -22,3 +22,15 @@
 .cuaderno-record-status{font-weight:700}
 .cuaderno-save-notice:empty{display:none}
 .cuaderno-save-notice:not(:empty){padding:10px 12px;background:var(--notice-bg);color:var(--notice-ink);border-radius:11px}
+
+.weekly-person{border:1px solid var(--border-soft);border-radius:18px;background:var(--surface);padding:18px;margin:18px 0}
+.weekly-day{border-top:1px solid var(--border-soft);margin-top:14px;padding-top:10px}
+@media print{
+  @page{size:letter;margin:14mm}
+  body.supervision-workspace,#cuadernos-app,.weekly-person{background:white!important;color:black!important}
+  body>header,.cuaderno-report-controls,#weekly-status{display:none!important}
+  #cuadernos-app,.weekly-person{max-width:none;margin:0;padding:0;border:0}
+  .weekly-person+.weekly-person{break-before:page}
+  h2,h3{break-after:avoid}
+  .weekly-day{margin-top:10px;padding-top:6px}
+}
