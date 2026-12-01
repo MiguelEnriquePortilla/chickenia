@@ -1,3 +1,11 @@
+## 30 de noviembre de 2026 · ChickenIA · Resumen del día
+
+Miguel revisó el flujo publicado y pidió cerrar la sesión. **Inicio** abre **Resumen del día**, con encabezado de Manejo de inventario, liga a Inicio y tres tarjetas desplegables de **Supervisión**, **Producción** e **Inventario y pedidos**. **Reportes anteriores** queda separado y al final se prepara un solo resumen para WhatsApp. El inventario conserva las cifras de Manejo de inventario en Google Sheets. Se verificaron el flujo, el diseño adaptable y la vista previa de WhatsApp en producción. [Versión publicada](https://github.com/MiguelEnriquePortilla/chickenia/commit/82265b572d33ce1d0e0d660397b1cc8d34eee0a8).
+
+En pausa para futuras sesiones: unificar las consultas repetidas de Supervisión y Producción, probar el Excel de Cuautla en Poster y ajustar sus almacenes. [Cierre en Drive de Chicanito](https://drive.google.com/file/d/1XzsBNHuH2LJ0CXbVfp60hEsVnITxn1wt/view).
+
+---
+
 ## ChickenIA - Personal y Plásticos: aceptado y sesión cerrada, 15 noviembre 2026
 
 Miguel confirmó: «Ya lo revisé y todo funciona bien. Documenta, actualiza y cierra la sesión.» Asistencias por persona sin importes y Nómina separada Persona/Equipo, filtros, menú/encabezado/sesión compartidos, revisión de Lilian y reportes WhatsApp/impresión/PDF aceptados. Tabla anterior sustituida. FILTROS PARA FREIDORA incorporado a Plásticos (24 artículos). Publicación funcional c231884, Vercel READY; pruebas y comprobaciones documentadas.
