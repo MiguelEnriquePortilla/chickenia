@@ -1,0 +1,20 @@
+
+#cuadernos-app{max-width:850px}
+#cuadernos-app :is(button,input,textarea,select){font:inherit}
+#cuadernos-app label{display:grid;gap:5px;margin:10px 0}
+#cuadernos-app :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0;padding:9px 10px;border:1px solid var(--border-soft);border-radius:10px;background:var(--workspace-bg);color:var(--text)}
+#cuadernos-app textarea{min-height:65px;resize:vertical}
+#cuadernos-app fieldset{padding:0;margin:0;border:0;min-width:0}
+#cuadernos-app button{min-height:44px;padding:8px 13px;border:1px solid var(--border-soft);border-radius:11px;color:var(--chicania-ink);background:var(--chicania-control);box-shadow:var(--chicania-depth);cursor:pointer}
+#cuadernos-app button:is([aria-pressed=true],[type=submit]){background:var(--chicania-active);color:var(--chicania-active-ink)}
+#cuadernos-app button:disabled{opacity:.65;cursor:default}
+#cuadernos-app .supervision-tabs{flex-wrap:wrap}
+#cuadernos-app :is(.cuaderno-group,form button){margin-block:8px}
+.cuaderno-group{background:var(--surface);border:1px solid var(--border-soft);border-radius:18px;overflow:hidden}
+.cuaderno-group>summary{cursor:pointer;padding:13px 15px;font-weight:730;color:var(--tile-ink,var(--text));background:linear-gradient(150deg,var(--tile-bg,var(--surface)) 36%,var(--tile-base,var(--surface)))}
+.cuaderno-group-body{padding:4px 15px 14px;overflow-wrap:anywhere}
+.cuaderno-row{padding:8px 0;border-bottom:1px solid var(--border-soft)}
+#cuadernos-app .cuaderno-check{display:flex;align-items:flex-start;gap:10px}
+.cuaderno-check input{width:20px;height:20px;margin:3px 0;flex:none;accent-color:var(--accent)}
+#cuaderno-status:not(:empty){padding:10px 12px;background:var(--notice-bg);color:var(--notice-ink);border-radius:11px}
+#cuadernos-app :is(button,input,textarea,select,summary,a):focus-visible{outline:2px solid #d9a441;outline-offset:2px}

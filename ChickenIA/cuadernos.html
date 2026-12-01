@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cuadernos · Chicken ChicanIA</title>
+  <link rel="icon" href="/icons/chicania-launch-32.png">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/equipo-checklist.css">
+  <link rel="stylesheet" href="/css/equipo-share.css">
+  <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/supervision-workspace.css">
+  <script defer src="/js/refined.js"></script>
+  <link rel="stylesheet" href="/css/cuadernos.css">
+  <script defer src="/js/cuadernos-catalog.js"></script>
+  <script defer src="/js/cuadernos.js"></script>
+</head>
+<body class="supervision-workspace">
+  <header class="daily-header supervision-top">
+    <a href="/" class="supervision-brand">
+      <img src="/icons/sello-2026.png" alt="" width="36" height="36">
+      <span class="chicania-wordmark"><span>Chicken Chican<span class="brand-ia">IA</span></span><span class="chicania-credit">powered by <strong>fudiGPT</strong></span></span>
+    </a>
+  </header>
+  <main class="equipo-checklist" id="cuadernos-app">
+    <a href="/evaluacion-equipo.html" id="cuaderno-back">Supervisión de áreas</a>
+    <div class="supervision-heading"><h1>Mi área de responsabilidad</h1>
+      <label>Fecha <input id="cuaderno-date" type="date"></label>
+    </div>
+    <nav class="supervision-tabs" aria-label="Cuadernos">
+      <button type="button" data-view="plan">Metas de hoy</button>
+      <button type="button" data-view="capture">Cuadernos</button>
+      <button type="button" data-view="compare">Comparar</button>
+    </nav>
+    <p id="cuaderno-status" role="status" aria-live="polite"></p>
+    <button type="button" id="cuaderno-retry" hidden>Volver a cargar</button>
+    <div id="cuaderno-content"></div>
+  </main>
+</body>
+</html>

@@ -27,7 +27,7 @@ const areaIcons={
  supervision:'<rect x="7" y="6" width="18" height="22" rx="3"/><path d="M12 5h8v4h-8zM12 18l3 3 6-7"/>'
 };
 root.innerHTML=`<div class="supervision-heading"><h1>Supervisión de áreas</h1><nav class="supervision-tabs" aria-label="Vista de supervisión">
- <a id="equipo-today">Hoy</a><a id="equipo-history-link">Historial</a></nav></div>
+ <a id="equipo-today">Hoy</a><a id="equipo-history-link">Historial</a><a href="/cuadernos.html${testMode?'?test=1':''}">Metas y cuadernos</a></nav></div>
  <section id="supervision-directory" aria-label="Áreas de trabajo"><p id="supervision-directory-status" role="status"></p><nav id="supervision-index" aria-label="Acceso rápido a las áreas"></nav><div id="supervision-cards"></div></section>
  <div class="supervision-layout">
   <aside class="supervision-areas"><h2>Áreas</h2><div id="equipo-area-list"></div><label class="supervision-mobile-area">Área<select id="equipo-area"></select></label></aside>
