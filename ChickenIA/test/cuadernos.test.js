@@ -2,8 +2,43 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {scryptSync} = require('node:crypto');
 const {createHandler,createStore} = require('../lib/supervision/cuadernos');
 const catalog = require('../js/cuadernos-catalog');
+
+test('Miguel direction password override preserves Lilian’s configured password', async t => {
+  const salt = '0'.repeat(32);
+  const hash = password => `scrypt$${salt}$${scryptSync(password,salt,64).toString('hex')}`;
+  const lilian = {id:'lilian',name:'LILIAN',role:'manager'};
+  const env = {
+    INVENTORY_SESSION_SECRET:'test-session-secret-only'.repeat(2),
+    INVENTORY_USERS_JSON:JSON.stringify([
+      {...miguel,hash:hash('miguel-old-fixture')},
+      {...lilian,hash:hash('lilian-fixture-password')}
+    ]),
+    MIGUEL_DIRECTION_PASSWORD_HASH:hash('miguel-new-fixture')
+  };
+  const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
+  previous.set('LILIAN_PAYROLL_PASSWORD_HASH',process.env.LILIAN_PAYROLL_PASSWORD_HASH);
+  t.after(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env,env);
+  delete process.env.LILIAN_PAYROLL_PASSWORD_HASH;
+  const call = fakeSheets();
+  const handle = createHandler({clock,storeFor:test=>createStore(call,test),authenticate:req=>req.user});
+  const review = {action:'verify',area:'supervision',revision:0,operation:'check-rotation',data:{status:'verified'}};
+  assert.equal((await request(handle,miguel,{...review,password:'miguel-old-fixture'})).code,403);
+  assert.equal((await request(handle,lilian,{...review,password:'miguel-new-fixture'})).code,403);
+  for (const [user,password] of [[miguel,'miguel-new-fixture'],[lilian,'lilian-fixture-password']]) {
+    const result = await request(handle,user,{...review,password});
+    assert.equal(result.code,409);
+    assert.match(result.data.error,/Primero guarda la captura/);
+  }
+});
 
 function fakeSheets({dropWrites = false} = {}) {
   let tab;

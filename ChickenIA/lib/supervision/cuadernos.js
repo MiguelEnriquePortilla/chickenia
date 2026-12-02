@@ -79,7 +79,10 @@ function cleanCapture(raw, spec, goals) {
 function directionPassword(user, password) {
   if (!['miguel','lilian'].includes(user.id)) fail('Esta acción corresponde a Dirección.',403);
   const account = auth.settings().users.find(item => item.id === user.id);
-  const hash = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/.exec(account?.hash || '');
+  const configuredHash = account && user.id === 'miguel'
+    ? process.env.MIGUEL_DIRECTION_PASSWORD_HASH || account.hash
+    : account?.hash;
+  const hash = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/.exec(configuredHash || '');
   if (!hash) fail('Hace falta configurar la contraseña individual de esta cuenta de Dirección.',503);
   if (typeof password !== 'string' || password.length < 12 || password.length > 128
       || !timingSafeEqual(scryptSync(password,hash[1],64),Buffer.from(hash[2],'hex'))) {
