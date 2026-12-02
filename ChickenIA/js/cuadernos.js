@@ -332,6 +332,10 @@
       fields.prepend(node('p','Dirección confirma la revisión y el acuerdo de Supervisión.'));
       return null;
     }
+    if (!state.directionPasswordRequired && test) {
+      fields.prepend(node('p','Modo de prueba: puedes guardar con la sesión de Miguel.'));
+      return null;
+    }
     const password = field('Contraseña individual de Dirección','',{type:'password',required:true,max:128});
     password.input.autocomplete = 'current-password';
     fields.append(password.wrapper);

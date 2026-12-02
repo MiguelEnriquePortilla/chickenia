@@ -266,7 +266,7 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
       }
       const view = makeView(events,date);
       const response = (state, records = events) => ({...state,previousWeek:shiftDay(state.week,-7),
-        previousAgreements:makeView(records,shiftDay(state.week,-7)).agreements,today,actor:user.name,direction:['miguel','lilian'].includes(user.id),canWrite:date === today || test});
+        previousAgreements:makeView(records,shiftDay(state.week,-7)).agreements,today,actor:user.name,direction:['miguel','lilian'].includes(user.id),directionPasswordRequired:!test,canWrite:date === today || test});
       if (req.method === 'GET') return res.status(200).json(response(view));
       if (!(date === today || test)) fail('El historial es de consulta. Registra el turno actual.',409);
       if (!validId(body.operation) || !Number.isSafeInteger(body.revision) || body.revision < 0) fail('Registro o revisión inválidos.');
@@ -305,7 +305,7 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
           data = cleanCapture(body.data,spec,view.goals);
           break;
         case 'verify':
-          if (spec.kind === 'supervision') authorizeDirection(user,body.password);
+          if (spec.kind === 'supervision' && !test) authorizeDirection(user,body.password);
           if (!view.captures[spec.code]) fail('Primero guarda la captura del cuaderno.',409);
           if (!['verified','correction'].includes(body.data?.status)) fail('Selecciona un resultado válido.');
           data = {status:body.data.status,note:text(body.data.note ?? '')};
@@ -314,7 +314,7 @@ function createHandler({clock = () => new Date(), storeFor = test => createStore
         case 'agreement':
           week = body.week || weekStart(date);
           if (![weekStart(date),shiftDay(weekStart(date),-7)].includes(week)) fail('Selecciona esta semana o la anterior.');
-          if (spec.kind === 'supervision') authorizeDirection(user,body.password);
+          if (spec.kind === 'supervision' && !test) authorizeDirection(user,body.password);
           data = {seen:text(body.data?.seen ?? ''),proposal:text(body.data?.proposal ?? ''),agreement:text(body.data?.agreement ?? '')};
           if (!Object.values(data).some(Boolean)) fail('Escribe una nota o el acuerdo de la charla.');
           break;

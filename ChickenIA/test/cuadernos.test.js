@@ -155,3 +155,21 @@ test('Supervisión keeps a weekly target and sums the latest daily sale once per
   const {makeView} = require('../lib/supervision/cuadernos');
   assert.equal(makeView(days,'2026-12-03').salesWeek.total,401.35);
 });
+
+test('Dirección can save without a password only in the Miguel test partition', async () => {
+  const call = fakeSheets(), handle = handler(call), query = {test:'1'};
+  const capture = {action:'capture',area:'supervision',test:'1',revision:0,operation:'test-supervision',
+    data:{person:'Nancy de prueba',checked:[],fields:{},results:{}}};
+  assert.equal((await request(handle,nancy,capture,day,query)).code,403);
+  assert.equal((await request(handle,miguel,capture,day,query)).data.directionPasswordRequired,false);
+  const review = {action:'verify',area:'supervision',test:'1',revision:1,operation:'test-review',data:{status:'verified'}};
+  assert.equal((await request(handle,miguel,review)).code,409);
+  const verified = await request(handle,miguel,review,day,query);
+  assert.equal(verified.data.receipt.mode,'test');
+  assert.equal(verified.data.reviews.supervision.data.status,'verified');
+  const saved = await request(handle,miguel,{action:'agreement',area:'supervision',test:'1',revision:2,operation:'test-direction-agreement',data:{agreement:'Acuerdo de prueba.'}},day,query);
+  assert.equal(saved.data.receipt.mode,'test');
+  const reread = (await request(handler(call),miguel,null,day,query)).data;
+  assert.equal(reread.reviews.supervision.actor,'MIGUEL');
+  assert.equal(reread.agreements.supervision.data.agreement,'Acuerdo de prueba.');
+});
