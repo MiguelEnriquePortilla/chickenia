@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cuaderno de Rastro | Chicken ChicanIA</title>
+  <script src="/js/theme-init.js"></script>
+  <link rel="icon" href="/icons/chicania-launch-32.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/rastro-cuaderno.css">
+  <script defer src="/js/cedis.js"></script>
+  <script defer src="/js/rastro-cuaderno.js"></script>
+</head>
+<body class="cuaderno">
+  <main class="cuaderno-main">
+    <header class="cuaderno-head">
+      <a href="/manejo-inventario.html">← Manejo de inventario</a>
+      <h1>Inventario de Rastro</h1>
+    </header>
+    <div id="cuaderno-login" hidden></div>
+    <div id="cuaderno-controls" class="cuaderno-controls" hidden>
+      <label>Semana <input type="date" id="cuaderno-date"></label>
+      <strong id="cuaderno-week"></strong>
+      <button id="cuaderno-save" type="submit" form="cuaderno-form" hidden>Guardar cuaderno</button>
+    </div>
+    <p id="cuaderno-status" role="status" aria-live="polite"></p>
+    <form id="cuaderno-form"></form>
+  </main>
+</body>
+</html>
