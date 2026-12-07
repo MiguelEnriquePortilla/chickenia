@@ -24,7 +24,7 @@ function previousDays(day) {
   });
 }
 
-function inventoryBalance(location, count, orders, throughDay) {
+function inventoryBalance(location, count, orders, throughDay, purchases = []) {
   if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
   const transfers = new Map();
   const incoming = location === 'sucursal';
@@ -35,11 +35,20 @@ function inventoryBalance(location, count, orders, throughDay) {
       transfers.set(id, (transfers.get(id) || 0) + Math.round(qty * 1000));
     }
   }
+  const entries = new Map();
+  if (!incoming) {
+    for (const purchase of purchases) {
+      if (!purchase.received || purchase.date > throughDay || !(Date.parse(purchase.at) > countedAt)) continue;
+      for (const { id, qty } of purchase.lines) {
+        entries.set(id, (entries.get(id) || 0) + Math.round(qty * 1000));
+      }
+    }
+  }
   return {
     countedAt: count.countedAt,
     lines: count.lines.map(({ id, qty }) => {
       const movement = transfers.get(id) || 0;
-      const balance = Math.round(qty * 1000) + (incoming ? movement : -movement);
+      const balance = Math.round(qty * 1000) + (incoming ? movement : (entries.get(id) || 0) - movement);
       return { id, qty: balance / 1000, counted: qty, [incoming ? 'received' : 'sent']: movement / 1000 };
     }),
   };

@@ -98,7 +98,7 @@ test('the physical inventory route uses Sheets and requires permission for write
   const unavailable = () => assert.fail('Unexpected database access');
   const { store } = fakeSheet();
   const vegetableStore = { load: async () => ({ orders: [] }) };
-  const handler = createHandler(unavailable, unavailable, { load: unavailable }, vegetableStore, () => store);
+  const handler = createHandler(unavailable, unavailable, { load: unavailable }, vegetableStore, () => store, () => ({ load: async () => [] }));
   const request = async (method, body, origin = 'https://example.test') => {
     let status, data;
     await handler({

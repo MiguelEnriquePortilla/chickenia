@@ -3,7 +3,7 @@ const { production } = require('../lib/inventory-store');
 const auth = require('../lib/inventory-auth');
 const { roles, OPENING_TASKS, today, InventoryError } = require('../lib/inventory-domain');
 
-function createHandler(getRepository = production, queryOverride, proteinStore = require('../lib/protein-orders-sheets').createStore(), vegetableStore = require('../lib/protein-orders-sheets').createStore(undefined,{kind:'vegetables'}), physicalStore = require('../lib/physical-inventory-sheets').createStore) {
+function createHandler(getRepository = production, queryOverride, proteinStore = require('../lib/protein-orders-sheets').createStore(), vegetableStore = require('../lib/protein-orders-sheets').createStore(undefined,{kind:'vegetables'}), physicalStore = require('../lib/physical-inventory-sheets').createStore, supplierStore = require('../lib/supplier-orders-sheets').createStore) {
   let migrated;
   return async (req, res) => {
     if(String(req.query?.action||'').startsWith('paper-'))return require('../lib/production-paper-handler')(req,res,queryOverride);
@@ -41,7 +41,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const test = req.query.test === '1';
         if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
         const body = req.method === 'POST' ? (req.body || {}) : undefined;
-        const store = require('../lib/supplier-orders-sheets').createStore(undefined,{ test });
+        const store = supplierStore(undefined, { test });
         if (action === 'supplier-purchase-excel') {
           if (!body) throw new InventoryError('Usa POST para descargar el archivo.',405);
           const { orders } = await store.handle(today(new Date()), user);
@@ -70,9 +70,13 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           const source = test
             ? require('../lib/protein-orders-sheets').createStore(undefined, { test, kind: vegetables ? 'vegetables' : 'proteins' })
             : vegetables ? vegetableStore : proteinStore;
-          const movements = await source.load().catch(() => null);
-          if (movements) {
-            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day);
+          const inputs = await Promise.all([
+            source.load(),
+            req.query.location === 'cedis' ? supplierStore(undefined, { test }).load() : [],
+          ]).catch(() => null);
+          if (inputs) {
+            const [movements, purchases] = inputs;
+            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day, purchases);
           } else {
             result.balanceUnavailable = true;
           }

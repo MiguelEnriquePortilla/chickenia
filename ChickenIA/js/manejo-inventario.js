@@ -79,7 +79,7 @@
     const source = new Intl.DateTimeFormat('es-MX', {
       dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City'
     }).format(new Date(model.balance.countedAt));
-    const movement = warehouse === 'cedis' ? ' menos los pedidos posteriores.' : ' más las entradas posteriores desde CEDIS.';
+    const movement = warehouse === 'cedis' ? ' más las compras recibidas posteriores menos los pedidos posteriores.' : ' más las entradas posteriores desde CEDIS.';
     const basis = 'Conteo del ' + source + movement;
     panel.append(el('p', basis));
     const report = [label + ' · ' + categories[category], basis];

@@ -5,6 +5,7 @@
  const fromInventory=params.get('desde')==='inventario';
  const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL'],['cpik','CPIK']]);
  let supplier=fromInventory?(suppliersByLink.get(params.get('proveedor'))||'SAMS'):'SAMS',draft={},preview=false,inventory,busy=false,pending;
+ const cedisSuppliers = new Set(["MERPOL", "CENTRAL DE ABASTOS", "CPIK"]);
  const integration=window.ChicanitoStock;
  const itemId=i=>supplier+':'+i;
  const existence=i=>inventory?.cedis?.[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
@@ -121,18 +122,44 @@
   try {
    inventory=await integration.api(endpoint,{...body,...(fromInventory?{}:{revision:inventory.revision}),requestId:pending.id});
    pending=null;
-   if(fromInventory||body.action==='purchase'){
+   if((fromInventory&&!body.correction)||body.action==='purchase'){
     for(const [index] of rows().entries())delete current()[index];
-    delete current().note;save();
+    delete current().note;delete current().received;save();
    }
    render();
-   status(fromInventory?'Compra guardada.':(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
+   status(fromInventory?(body.correction?'Corrección guardada.':body.received?'Compra recibida guardada.':'Compra guardada.'):(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
   } catch(error){status(error.message);if(error.status===409)await loadInventory().catch(()=>{});}
   finally{
    busy=false;
    if(fromInventory){$('editor').inert=false;$('note').disabled=false;}
    renderOrders();
   }
+ }
+ function purchaseCorrection(order){
+  const details=el('details'),form=el('form');
+  details.append(el('summary','Corregir compra recibida'),form);
+  const inputs=rows().map(([name,unit],index)=>{
+   const id=itemId(index),label=el('label',`${name} · ${unit}`),input=el('input');
+   input.type='number';
+   input.min='0';
+   input.max='1000000';
+   input.step='0.001';
+   input.value=order.lines.find(line=>line.id===id)?.qty??'';
+   label.append(input);
+   form.append(label);
+   return {id,input};
+  });
+  const label=el('label','Motivo de la corrección'),note=el('textarea');
+  note.required=true;
+  note.maxLength=1000;
+  label.append(note);
+  form.append(label,el('button','Guardar corrección'));
+  form.onsubmit=event=>{
+   event.preventDefault();
+   const lines=inputs.map(({id,input})=>({id,qty:Number(input.value)})).filter(line=>line.qty>0);
+   saveOrder({supplier,note:note.value,lines,correction:{id:order.id,revision:order.revision}});
+  };
+  return details;
  }
  function renderOrders(){
   if(!inventory || !supplierHost)return;
@@ -141,11 +168,22 @@
   button.type='button';
   button.disabled=busy||!selected().length||(fromInventory&&!inventory.canWrite);
   button.id='save-supplier-order';
-  button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
+  const received = el('input');
+  received.type = 'checkbox';
+  received.checked = Boolean(current().received);
+  received.onchange = () => { current().received = received.checked; };
+  button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory && received.checked ? {received:true} : {}),...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
   if(fromInventory){
    supplierHost.replaceChildren();
    historyHost.replaceChildren();
-   if(inventory.canWrite)supplierHost.append(button);
+   if(inventory.canWrite){
+    if(cedisSuppliers.has(supplier)){
+     const label=el('label');
+     label.append(received, ' Ya recibida en CEDIS');
+     supplierHost.append(label);
+    }
+    supplierHost.append(button);
+   }
    const orders=inventory.orders.filter(order=>order.supplier===supplier);
    const saved=el('details');
    saved.className='orders-saved';
@@ -156,13 +194,21 @@
     panel.append(el('summary',`${order.date} · ${order.actor}`));
     for(const line of order.lines)panel.append(el('p',`${line.qty} ${line.unit} · ${line.name}`));
     if(order.note)panel.append(el('p',order.note));
+    if(order.received){
+     panel.append(el('p',order.lines.length?'Recibida en CEDIS':'Entrada revertida'));
+     for(const correction of order.corrections){
+      const at=new Date(correction.at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'});
+      panel.append(el('p',`${at} · ${correction.actor} · ${correction.note}`));
+     }
+     if(inventory.canWrite)panel.append(purchaseCorrection(order));
+    }
     const formatDate=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'long',timeZone:'UTC'});
     const savedDate=formatDate.format(new Date(order.date+'T12:00:00Z'));
     const copyButton=el('button','Copiar pedido guardado');
     copyButton.type='button';
     copyButton.onclick=()=>copy(supplierText(order.supplier,order.lines,order.note,savedDate));
-    panel.append(copyButton);
-    if(inventory.canWrite&&order.id)panel.append(purchaseExcel(order));
+    if(order.lines.length)panel.append(copyButton);
+    if(inventory.canWrite&&order.id&&order.lines.length)panel.append(purchaseExcel(order));
     saved.append(panel);
    }
    historyHost.append(saved);
