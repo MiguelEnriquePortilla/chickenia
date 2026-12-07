@@ -136,6 +136,7 @@
   }
  }
  function purchaseCorrection(order){
+  const {el}=integration;
   const details=el('details'),form=el('form');
   details.append(el('summary','Corregir compra recibida'),form);
   const inputs=rows().map(([name,unit],index)=>{
