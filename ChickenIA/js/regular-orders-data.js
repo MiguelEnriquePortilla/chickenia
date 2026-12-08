@@ -515,6 +515,28 @@
       ]
     ]
   },
+  cedisPurchaseLinks: {
+    SAMS: {
+      Arroz: ['cedis:arroz', 'kg'],
+      'Salsa de soya': ['cedis:salsa-de-soya', 'L'],
+      Leche: ['cedis:leche', 'L']
+    },
+    PEREGRINA: {
+      Harina: ['cedis:harina', 'kg'],
+      'Sal fina': ['cedis:sal', 'kg']
+    },
+    'PLÁSTICOS': {
+      'Jabón': ['cedis:jabon', 'kg']
+    }
+  },
+  purchaseRows(supplier) {
+    return [
+      ...this.suppliers[supplier],
+      ...(supplier === 'PEREGRINA' ? this.flour : []),
+      ...(supplier === 'SAMS' ? [['Leche', 'L', '', 'Lácteos']] : []),
+      ...(supplier === 'PLÁSTICOS' ? [['Jabón', 'kg', '', 'Limpieza']] : [])
+    ];
+  },
   "flour": [
     [
       "Harina",

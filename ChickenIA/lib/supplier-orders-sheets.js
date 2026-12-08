@@ -2,7 +2,8 @@
 
 const { z } = require('zod');
 const { InventoryError } = require('./inventory-domain');
-const { suppliers, flour } = require('../js/regular-orders-data');
+const purchaseData = require('../js/regular-orders-data');
+const { suppliers, cedisPurchaseLinks } = purchaseData;
 const sheets = require('./google-sheets').bind(null, '1YdwszFfzWVH5N_Tp6g4jkBc-y4pguoJfOzPfz0AVFQo');
 const prefix = 'supplier_order_v1';
 const schema = z.object({
@@ -56,15 +57,19 @@ function createStore(call = sheets, { test = false } = {}) {
     if (!parsed.success) throw new InventoryError('Revisa el proveedor y las cantidades.');
     const { supplier, requestId, note, lines, received, correction } = parsed.data;
     const stocked = new Set(require('./cedis-inventory').catalog.filter(item => item.branch).map(item => item.id));
+    const quantities = new Map(lines.map(line => [line.id, line.qty]));
+    const products = purchaseData.purchaseRows(supplier).map(([name], index) => {
+      const [inventoryId, unit = supplier === 'MERPOL' ? 'pollos' : 'kg'] = cedisPurchaseLinks[supplier]?.[name] ?? [];
+      return { id: `${supplier}:${index}`, name, unit, ...(inventoryId ? { inventoryId } : {}) };
+    });
+    const savedLines = products.filter(line => quantities.has(line.id)).map(line => ({ ...line, qty: quantities.get(line.id) }));
+    const affectsStock = line => stocked.has(line.inventoryId ?? line.id);
     if ((!correction && !lines.length) || (correction && !note) ||
-        (received && (!lines.some(line => stocked.has(line.id)) ||
-          lines.some(line => stocked.has(line.id) && Math.abs(Math.round(line.qty * 1000) - line.qty * 1000) > 1e-7)))) {
+        (received && !savedLines.some(affectsStock)) ||
+        ((received || correction) && savedLines.some(line => affectsStock(line) &&
+          Math.abs(Math.round(line.qty * 1000) - line.qty * 1000) > 1e-7))) {
       throw new InventoryError('Revisa las cantidades, la recepción y el motivo.');
     }
-    const products = supplier === 'PEREGRINA' ? [...suppliers[supplier], ...flour] : suppliers[supplier];
-    const quantities = new Map(lines.map(line => [line.id, line.qty]));
-    const savedLines = products.map(([name], index) => ({ id: `${supplier}:${index}`, name, unit: supplier === 'MERPOL' ? 'pollos' : 'kg' }))
-      .filter(line => quantities.has(line.id)).map(line => ({ ...line, qty: quantities.get(line.id) }));
     if (savedLines.length !== lines.length) throw new InventoryError('Revisa los productos del proveedor.');
 
     const signature = list => JSON.stringify(list.map(({ id, qty }) => [id, qty]));
@@ -81,7 +86,11 @@ function createStore(call = sheets, { test = false } = {}) {
     if (correction && (!original?.received || original.supplier !== supplier || original.revision !== correction.revision)) {
       throw new InventoryError('La compra cambió. Recarga su historial.', 409);
     }
-    const order = { received, ...(correction ? { correction } : {}), requestId, userId: user.id, date: day, at: new Date().toISOString(), actor: user.name, supplier, lines: savedLines, note };
+    // Keep historical units and stock links when correcting an existing purchase.
+    const firstLines = correction ? orders.find(order => order.requestId === correction.id)?.lines ?? [] : [];
+    const priorLines = new Map([...firstLines, ...(original?.lines ?? [])].map(line => [line.id, line]));
+    const correctedLines = savedLines.map(line => ({ ...(priorLines.get(line.id) ?? line), qty: line.qty }));
+    const order = { received, ...(correction ? { correction } : {}), requestId, userId: user.id, date: day, at: new Date().toISOString(), actor: user.name, supplier, lines: correctedLines, note };
     const range = { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 };
     const name = `chickenia_supplier_${sheetId}_${requestId.replaceAll('-', '_')}`;
     const values = [prefix, day, supplier, user.name, order.at, JSON.stringify(order)]

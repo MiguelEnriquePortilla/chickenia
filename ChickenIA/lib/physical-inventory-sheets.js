@@ -39,8 +39,8 @@ function inventoryBalance(location, count, orders, throughDay, purchases = []) {
   if (!incoming) {
     for (const purchase of purchases) {
       if (!purchase.received || purchase.date > throughDay || !(Date.parse(purchase.at) > countedAt)) continue;
-      for (const { id, qty } of purchase.lines) {
-        entries.set(id, (entries.get(id) || 0) + Math.round(qty * 1000));
+      for (const { id, inventoryId = id, qty } of purchase.lines) {
+        entries.set(inventoryId, (entries.get(inventoryId) || 0) + Math.round(qty * 1000));
       }
     }
   }

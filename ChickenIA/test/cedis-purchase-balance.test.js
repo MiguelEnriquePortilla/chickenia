@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { createStore } = require('../lib/supplier-orders-sheets');
 const { inventoryBalance } = require('../lib/physical-inventory-sheets');
 
 test('confirmed purchases enter CEDIS after the count and can be reversed', () => {
@@ -49,3 +51,59 @@ test('Sheets appends a correction with audit fields and keeps the original movem
   assert.ok(Number.isFinite(Date.parse(revised.corrections[0].at)));
   await assert.rejects(store.handle(day, user, { ...command, requestId: randomUUID() }), { status: 409 });
 });
+
+const purchaseData = require('../js/regular-orders-data');
+const { suppliers, flour } = purchaseData;
+
+for (const [supplier, name, inventoryId, unit] of [
+  ['SAMS', 'Arroz', 'cedis:arroz', 'kg'],
+  ['SAMS', 'Salsa de soya', 'cedis:salsa-de-soya', 'L'],
+  ['SAMS', 'Leche', 'cedis:leche', 'L'],
+  ['PEREGRINA', 'Sal fina', 'cedis:sal', 'kg'],
+  ['PEREGRINA', 'Harina', 'cedis:harina', 'kg'],
+  ['PLÁSTICOS', 'Jabón', 'cedis:jabon', 'kg'],
+]) {
+  test(`receives and reverses ${name} in ${unit} without changing the original count`, async () => {
+    const rows = [];
+    const store = createStore(async (_, body) => {
+      if (!body) return { values: rows.slice() };
+      const append = body.requests.at(-1).appendCells;
+      assert.equal(append.sheetId, 2602);
+      rows.push(append.rows[0].values.map(cell => cell.userEnteredValue.stringValue));
+    }, { test: true });
+    const day = '2026-12-08';
+    const count = { countedAt: day + 'T10:00:00Z', lines: [{ id: inventoryId, qty: 10 }] };
+    const user = { id: 'tester', name: 'Prueba' };
+    const index = purchaseData.purchaseRows(supplier).findIndex(line => line[0] === name);
+    assert.ok(index >= 0);
+    const id = `${supplier}:${index}`;
+    const legacyRows = suppliers[supplier].concat(supplier === 'PEREGRINA' ? flour : []);
+    const oldIndex = legacyRows.findIndex(line => line[0] === name);
+    if (oldIndex >= 0) assert.equal(index, oldIndex);
+    const line = { id, qty: 2.5 };
+    const balance = async () => {
+      const purchases = (await store.load()).map(purchase => ({ ...purchase, at: day + 'T11:00:00Z' }));
+      return inventoryBalance('cedis', count, [], day, purchases).lines[0].qty;
+    };
+    const legacyPurchase = { date: day, at: day + 'T11:00:00Z', received: true, lines: [line] };
+    assert.equal(inventoryBalance('cedis', count, [], day, [legacyPurchase]).lines[0].qty, 10);
+    const command = { supplier, lines: [line], requestId: randomUUID() };
+    await store.handle(day, user, command);
+    assert.equal(await balance(), 10);
+    const purchase = { ...command, requestId: randomUUID(), received: true };
+    await store.handle(day, user, purchase);
+    const [saved] = await store.load();
+    assert.deepEqual(saved.lines, [{ ...line, name, unit, inventoryId }]);
+    assert.equal(await balance(), 12.5);
+
+    const correction = {
+      supplier, lines: [], requestId: randomUUID(), correction: { id: purchase.requestId, revision: 0 },
+    };
+    await assert.rejects(store.handle(day, user, correction), { status: 400 });
+    await store.handle(day, user, { ...correction, note: 'Reversión de prueba' });
+    assert.equal(await balance(), 10);
+    assert.equal(count.lines[0].qty, 10);
+    assert.equal(JSON.parse(rows[1][5]).lines[0].qty, 2.5);
+    assert.equal((await store.load())[0].corrections[0].note, 'Reversión de prueba');
+  });
+}

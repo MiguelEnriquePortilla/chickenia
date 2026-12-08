@@ -5,7 +5,7 @@
  const fromInventory=params.get('desde')==='inventario';
  const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL'],['cpik','CPIK']]);
  let supplier=fromInventory?(suppliersByLink.get(params.get('proveedor'))||'SAMS'):'SAMS',draft={},preview=false,inventory,busy=false,pending;
- const cedisSuppliers = new Set(["MERPOL", "CENTRAL DE ABASTOS", "CPIK"]);
+ const cedisSuppliers = new Set(["MERPOL", "CENTRAL DE ABASTOS", "CPIK", ...Object.keys(data.cedisPurchaseLinks)]);
  const integration=window.ChicanitoStock;
  const itemId=i=>supplier+':'+i;
  const existence=i=>inventory?.cedis?.[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
@@ -123,7 +123,7 @@
    inventory=await integration.api(endpoint,{...body,...(fromInventory?{}:{revision:inventory.revision}),requestId:pending.id});
    pending=null;
    if((fromInventory&&!body.correction)||body.action==='purchase'){
-    for(const [index] of rows().entries())delete current()[index];
+    for(const [index,row] of rows().entries())delete current()[draftIndex(index,row)];
     delete current().note;delete current().received;save();
    }
    render();
@@ -140,12 +140,13 @@
   const details=el('details'),form=el('form');
   details.append(el('summary','Corregir compra recibida'),form);
   const inputs=rows().map(([name,unit],index)=>{
-   const id=itemId(index),label=el('label',`${name} · ${unit}`),input=el('input');
+   const id=itemId(index), previous=order.lines.find(line=>line.id===id);
+   const label=el('label',`${name} · ${previous?.unit ?? unit}`),input=el('input');
    input.type='number';
    input.min='0';
    input.max='1000000';
    input.step='0.001';
-   input.value=order.lines.find(line=>line.id===id)?.qty??'';
+   input.value=previous?.qty??'';
    label.append(input);
    form.append(label);
    return {id,input};
@@ -273,14 +274,16 @@
   draft.previousUnits=previous;draft.inventoryKilos=true;
   try{localStorage.setItem(key,JSON.stringify(draft));}catch{}
  }
- const rows=()=>supplierRows(supplier).map(([name,,...rest])=>[name,supplier==='MERPOL'?'pollos':'kg',...rest]);
+ const rows=()=>(fromInventory?data.purchaseRows(supplier):supplierRows(supplier)).map(([name,,...rest])=>
+  [name,(fromInventory && data.cedisPurchaseLinks[supplier]?.[name]?.[1]) || (supplier==='MERPOL'?'pollos':'kg'),...rest]);
+ const draftIndex=(index, row=rows()[index])=>row[1]==='L'?`${index}:L`:index;
  const current=()=>{if(!draft[supplier]||typeof draft[supplier]!=='object')draft[supplier]={};return draft[supplier];};
  const stock=()=>{if(!current().stock||typeof current().stock!=='object')current().stock={};return current().stock;};
  const stockQuantity=v=>{if(String(v??'').trim()==='')return null;const n=Number(String(v).replace(',','.'));return Number.isFinite(n)&&n>=0&&n<=1000000?n:null;};
  const status=text=>$('orders-status').textContent=text;
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(draft));status('Borrador guardado en este dispositivo.');}catch{status('No se pudo guardar el borrador en este dispositivo. Puedes copiarlo antes de salir.');}};
  const quantity=v=>{const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>0&&n<=1000000?n:null;};
- const selected=()=>rows().map((row,i)=>({row,index:i,qty:quantity(current()[i]),existing:existence(i)})).filter(x=>x.qty!==null);
+ const selected=()=>rows().map((row,i)=>({row,index:i,qty:quantity(current()[draftIndex(i,row)]),existing:existence(i)})).filter(x=>x.qty!==null);
  const date=()=>new Date().toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'long'}).replace(/de (\p{L})/u,(_,letter)=>'de '+letter.toUpperCase());
  function supplierText(name,lines,note,orderDate){return ['🛒 *LISTA DE PEDIDOS*','📦 *'+supplierLabel(name)+'*','📅 '+orderDate,'',...lines.map(({name,qty,unit})=>`• *${qty} ${unit}* - ${name}`),...(note?['','📝 *Nota:* '+note]:[])].join('\n');}
  function text(){
@@ -291,11 +294,11 @@
  function render(){
   $('suppliers').replaceChildren();if(!fromInventory)for(const name of Object.keys(data.suppliers)){const b=document.createElement('button');b.type='button';b.textContent=supplierLabel(name);if(name===supplier)b.setAttribute('aria-current','page');b.onclick=()=>{if(busy)return;supplier=name;$('product-search').value='';status('');$('manual-copy').hidden=true;render();};$('suppliers').append(b);}
   $('products').replaceChildren();rows().forEach((row,i)=>{if(supplier==='PEREGRINA'&&i===data.suppliers.PEREGRINA.length){const h=document.createElement('h2');h.textContent='Harina para crujiente · pedido especial';$('products').append(h);}
-   const label=document.createElement('div');label.className='orders-row';label.dataset.index=i;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step='any';input.inputMode='decimal';input.placeholder='—';input.value=stockQuantity(current()[i])===null?'':current()[i];input.setAttribute('aria-label','Cantidad de '+row[0]+(row[1]?' en '+row[1]:''));input.oninput=()=>{current()[i]=input.value;save();update();};input.addEventListener('blur',applyFilters);input.className='order-quantity';const requested=document.createElement('label');requested.className='orders-field';const requestedTitle=document.createElement('span');requestedTitle.textContent='A pedir';requested.append(requestedTitle,input);const existing=document.createElement('label');existing.className='orders-field';const existingTitle=document.createElement('span');existingTitle.textContent='Existencia';const existingInput=document.createElement('input');existingInput.className='order-stock';existingInput.type='number';existingInput.min='0';existingInput.max='1000000';existingInput.step='any';existingInput.inputMode='decimal';existingInput.placeholder='?';existingInput.value=existence(i)??'';existingInput.readOnly=true;existingInput.setAttribute('aria-label','Existencia de '+row[0]+(row[1]?' en '+row[1]:''));existing.append(existingTitle,existingInput);const desc=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row[0];detail.textContent=row[1];desc.append(title);if(row[1])desc.append(detail);desc.className='orders-product';label.append(requested,desc);if(!fromInventory)label.append(existing);$('products').append(label);});
+   const label=document.createElement('div');label.className='orders-row';label.dataset.index=i;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step='any';input.inputMode='decimal';input.placeholder='—';const key=draftIndex(i,row);input.value=stockQuantity(current()[key])===null?'':current()[key];input.setAttribute('aria-label','Cantidad de '+row[0]+(row[1]?' en '+row[1]:''));input.oninput=()=>{current()[key]=input.value;save();update();};input.addEventListener('blur',applyFilters);input.className='order-quantity';const requested=document.createElement('label');requested.className='orders-field';const requestedTitle=document.createElement('span');requestedTitle.textContent='A pedir';requested.append(requestedTitle,input);const existing=document.createElement('label');existing.className='orders-field';const existingTitle=document.createElement('span');existingTitle.textContent='Existencia';const existingInput=document.createElement('input');existingInput.className='order-stock';existingInput.type='number';existingInput.min='0';existingInput.max='1000000';existingInput.step='any';existingInput.inputMode='decimal';existingInput.placeholder='?';existingInput.value=existence(i)??'';existingInput.readOnly=true;existingInput.setAttribute('aria-label','Existencia de '+row[0]+(row[1]?' en '+row[1]:''));existing.append(existingTitle,existingInput);const desc=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row[0];detail.textContent=row[1];desc.append(title);if(row[1])desc.append(detail);desc.className='orders-product';label.append(requested,desc);if(!fromInventory)label.append(existing);$('products').append(label);});
   $('note').value=current().note||'';update();applyFilters();renderOrders();
  }
  const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- function applyFilters(){const query=normalize($('product-search').value.trim()),only=$('requested-only').checked;let visible=0;for(const row of $('products').querySelectorAll('.orders-row')){const i=Number(row.dataset.index);row.hidden=!(normalize(rows()[i].join(' ')).includes(query)&&(!only||quantity(current()[i])!==null));if(!row.hidden)visible++;}for(const heading of $('products').querySelectorAll('h2')){let next=heading.nextElementSibling,hasVisible=false;while(next&&next.tagName!=='H2'){if(!next.hidden)hasVisible=true;next=next.nextElementSibling;}heading.hidden=!hasVisible;}$('orders-results').textContent=visible?`${visible} de ${rows().length} productos`:'No hay productos con estos filtros. Prueba otro nombre o muestra todas las cantidades.';}
+ function applyFilters(){const query=normalize($('product-search').value.trim()),only=$('requested-only').checked;let visible=0;const products=rows();for(const row of $('products').querySelectorAll('.orders-row')){const i=Number(row.dataset.index);row.hidden=!(normalize(products[i].join(' ')).includes(query)&&(!only||quantity(current()[draftIndex(i,products[i])])!==null));if(!row.hidden)visible++;}for(const heading of $('products').querySelectorAll('h2')){let next=heading.nextElementSibling,hasVisible=false;while(next&&next.tagName!=='H2'){if(!next.hidden)hasVisible=true;next=next.nextElementSibling;}heading.hidden=!hasVisible;}$('orders-results').textContent=visible?`${visible} de ${rows().length} productos`:'No hay productos con estos filtros. Prueba otro nombre o muestra todas las cantidades.';}
  $('product-search').oninput=applyFilters;$('requested-only').onchange=applyFilters;
  $('note').oninput=()=>{current().note=$('note').value;save();update();};
  $('clear').onclick=()=>{if(!confirm('¿Limpiar las cantidades y la nota de '+supplier+'?'))return;const retainedStock={...stock()};draft[supplier]={stock:retainedStock};save();render();status('Pedido limpio. Las existencias se conservaron.');};
