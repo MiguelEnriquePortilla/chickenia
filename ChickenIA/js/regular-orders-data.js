@@ -5,7 +5,8 @@
       ["Pollo para Crujiente", "pollos", "", ""]
     ],
     "CPIK": [
-      ["Costilla", "kg", "", ""]
+      ["Costilla", "kg", "", ""],
+      ["Carne Molida", "kg", "", ""]
     ],
     "SAMS": [
       [
