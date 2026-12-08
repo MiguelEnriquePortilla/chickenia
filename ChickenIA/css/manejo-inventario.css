@@ -187,6 +187,10 @@
 }
 .inventory-note { display: grid; gap: 6px; margin-top: 12px; }
 .inventory-note textarea { width: 100%; resize: vertical; }
+.inventory-entry-form { margin-top: 12px; }
+.inventory-entry-form fieldset { display: grid; gap: 12px; }
+.inventory-entry-form label { display: grid; gap: 4px; }
+.inventory-entry-form :is(input, textarea, select) { width: 100%; }
 .inventory-home .inventory-unit { display: block; color: var(--home-muted); }
 #inventory-status { margin-top: 16px; }
 #inventory-content > p { margin-block: 12px; }

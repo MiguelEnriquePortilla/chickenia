@@ -55,6 +55,36 @@ function fakeSheet() {
   return { rows, store: createStore(call, { test: true }) };
 }
 
+test('independent CEDIS entries are audited, idempotent and isolated from counts and other warehouses', async () => {
+  const { rows, store } = fakeSheet();
+  const { inventoryBalance } = require('../lib/physical-inventory-sheets');
+  const args = ['cedis', 'vegetales', day, user];
+  const command = { action: 'add-entry', requestId: randomUUID(), id, qty: 2.5, note: 'Entrada de prueba' };
+  await assert.rejects(store.handle(...args, command), /conteo/);
+  const initial = await store.handle(...args, {
+    date: day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 10 }],
+  });
+  const original = rows[0][6];
+  await assert.rejects(store.handle(...args, { ...command, note: ' ' }), /motivo/);
+  await assert.rejects(store.handle(...args, { ...command, id: 'MERPOL:0' }), /producto/);
+  await assert.rejects(store.handle('sucursal', 'vegetales', day, user, command), /CEDIS/);
+  const [result] = await Promise.all([store.handle(...args, command), store.handle(...args, command)]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0][6], original);
+  assert.deepEqual(result.counts, initial.counts);
+  const [entry] = result.entries;
+  assert.equal(entry.actor, 'NANCY');
+  assert.equal(entry.note, command.note);
+  assert.equal(entry.qty, 2.5);
+  assert.deepEqual((await store.handle('cedis', 'proteinas', day, user)).entries, []);
+  await assert.rejects(store.handle(...args, { ...command, qty: 3 }), { status: 409 });
+  const count = { ...result.counts[0], countedAt: new Date(Date.parse(entry.at) - 1).toISOString() };
+  assert.equal(inventoryBalance('cedis', count, [], day, [], result.entries).lines[0].qty, 12.5);
+  assert.equal(inventoryBalance('sucursal', count, [], day, [], result.entries).lines[0].qty, 10);
+  const subsequent = { ...count, countedAt: new Date(Date.parse(entry.at) + 1).toISOString() };
+  assert.equal(inventoryBalance('cedis', subsequent, [], day, [], result.entries).lines[0].qty, 10);
+});
+
 test('counts preserve zero, isolate warehouse and category, and correct only recent records', async () => {
   const { rows, store } = fakeSheet();
   const capture = { date: day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 0 }] };

@@ -14,6 +14,13 @@ const commandSchema = z.object({
   note: z.string().trim().max(1000).default(''),
   lines: z.array(z.object({ id: z.string(), qty: z.number().min(0).max(1000000).multipleOf(0.001) }).strict()).min(1).max(100),
 }).strict();
+const entrySchema = z.object({
+  action: z.literal('add-entry'),
+  requestId: z.uuid(),
+  id: z.string(),
+  qty: z.number().positive().max(1000000).multipleOf(0.001),
+  note: z.string().trim().min(1).max(1000),
+}).strict();
 
 function previousDays(day) {
   const date = new Date(day + 'T12:00:00Z');
@@ -24,7 +31,7 @@ function previousDays(day) {
   });
 }
 
-function inventoryBalance(location, count, orders, throughDay, purchases = []) {
+function inventoryBalance(location, count, orders, throughDay, purchases = [], manualEntries = []) {
   if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
   const transfers = new Map();
   const incoming = location === 'sucursal';
@@ -42,6 +49,10 @@ function inventoryBalance(location, count, orders, throughDay, purchases = []) {
       for (const { id, inventoryId = id, qty } of purchase.lines) {
         entries.set(inventoryId, (entries.get(inventoryId) || 0) + Math.round(qty * 1000));
       }
+    }
+    for (const { date, at, id, qty } of manualEntries) {
+      if ((throughDay && date > throughDay) || !(Date.parse(at) > countedAt)) continue;
+      entries.set(id, (entries.get(id) || 0) + Math.round(qty * 1000));
     }
   }
   return {
@@ -69,17 +80,62 @@ function createStore(call = sheets, { test = false } = {}) {
   function view(location, category, day, catalog, entries) {
     const latest = new Map();
     const initial = new Map();
+    const manualEntries = [];
     for (const record of entries) {
+      if (record.action === 'add-entry') {
+        const { requestId, fingerprint, action, ...entry } = record;
+        manualEntries.push(entry);
+        continue;
+      }
       if (!latest.has(record.date) || record.revision > latest.get(record.date).revision) latest.set(record.date, record);
       if (!initial.has(record.date) || record.revision < initial.get(record.date).revision) initial.set(record.date, record);
     }
     return {
-      day, catalog,
+      day, catalog, entries: manualEntries.reverse(),
       counts: previousDays(day).filter(date => latest.has(date)).map(date => {
         const { requestId, fingerprint, ...count } = latest.get(date);
         return { ...count, countedAt: initial.get(date).at };
       }),
     };
+  }
+
+  async function saveEntry(location, category, day, user, body, catalog, entries) {
+    if (location !== 'cedis') throw new InventoryError('Solo puedes agregar entradas en CEDIS.');
+    const parsed = entrySchema.safeParse(body);
+    if (!parsed.success) throw new InventoryError('Revisa el producto, la cantidad y el motivo.');
+    const { requestId, id, qty, note } = parsed.data;
+    const product = catalog.find(item => item.id === id);
+    if (!product) throw new InventoryError('Selecciona un producto de este almacén.');
+    if (product.unit === 'pollos' && !Number.isInteger(qty)) throw new InventoryError('Escribe un número entero de pollos.');
+    const fingerprint = createHash('sha256').update(JSON.stringify({ user: user.id, id, qty, note })).digest('hex');
+    function repeated(records) {
+      const previous = records.find(record => record.requestId === requestId && record.action === 'add-entry');
+      if (previous && previous.fingerprint !== fingerprint) throw new InventoryError('La solicitud ya corresponde a otra entrada.', 409);
+      return Boolean(previous);
+    }
+    const current = view(location, category, day, catalog, entries);
+    if (repeated(entries)) return current;
+    if (!current.counts[0]?.lines.some(line => line.id === id)) {
+      throw new InventoryError('Registra un conteo del producto antes de agregar inventario.');
+    }
+    const record = { action: 'add-entry', date: day, requestId, fingerprint, id, qty, note, actor: user.name, at: new Date().toISOString() };
+    const range = { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 };
+    const name = `chickenia_entry_${sheetId}_${category}_${requestId.replaceAll('-', '_')}`;
+    const values = [day, locations[location], categories[category], 'Entrada', user.name, record.at, JSON.stringify(record)]
+      .map(value => ({ userEnteredValue: { stringValue: value } }));
+    try {
+      await call(':batchUpdate', { requests: [
+        { addNamedRange: { namedRange: { name, range } } },
+        { appendCells: { sheetId, rows: [{ values }], fields: 'userEnteredValue' } },
+      ] });
+    } catch (error) {
+      if (error.http === 400) {
+        const latest = await records(location, category, day);
+        if (repeated(latest)) return view(location, category, day, catalog, latest);
+      }
+      throw error;
+    }
+    return view(location, category, day, catalog, [...entries, record]);
   }
 
   async function handle(location, category, day, user, body) {
@@ -91,6 +147,8 @@ function createStore(call = sheets, { test = false } = {}) {
       .map(({ id, name, unit }) => ({ id, name, unit }));
     const entries = await records(location, category, day);
     if (body === undefined) return view(location, category, day, catalog, entries);
+    if (body.action === 'add-entry') return saveEntry(location, category, day, user, body, catalog, entries);
+    const counts = entries.filter(record => record.action !== 'add-entry');
 
     const parsed = commandSchema.safeParse(body);
     if (!parsed.success) throw new InventoryError('Revisa la fecha, la nota y las cantidades.');
@@ -106,9 +164,9 @@ function createStore(call = sheets, { test = false } = {}) {
       if (record && record.fingerprint !== fingerprint) throw new InventoryError('La solicitud ya corresponde a otro conteo.', 409);
       return Boolean(record);
     };
-    if (repeated(entries)) return view(location, category, day, catalog, entries);
+    if (repeated(counts)) return view(location, category, day, catalog, entries);
 
-    const latest = entries.filter(record => record.date === date).sort((a, b) => b.revision - a.revision)[0];
+    const latest = counts.filter(record => record.date === date).sort((a, b) => b.revision - a.revision)[0];
     if ((latest?.revision || 0) !== revision) throw new InventoryError('El conteo cambió. Vuelve a consultar antes de corregirlo.', 409);
     if (!latest && date !== day) throw new InventoryError('Captura los conteos nuevos en Hoy.');
     if (latest && !note) throw new InventoryError('Escribe el motivo de la corrección.');
@@ -127,7 +185,7 @@ function createStore(call = sheets, { test = false } = {}) {
     } catch (error) {
       if (error.http === 400) {
         const current = await records(location, category, day);
-        if (repeated(current)) return view(location, category, day, catalog, current);
+        if (repeated(current.filter(record => record.action !== 'add-entry'))) return view(location, category, day, catalog, current);
         if (current.some(item => item.date === date && item.revision >= record.revision)) {
           throw new InventoryError('El conteo cambió. Vuelve a consultar antes de corregirlo.', 409);
         }

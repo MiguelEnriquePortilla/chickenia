@@ -76,7 +76,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           ]).catch(() => null);
           if (inputs) {
             const [movements, purchases] = inputs;
-            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day, purchases);
+            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day, purchases, result.entries);
           } else {
             result.balanceUnavailable = true;
           }

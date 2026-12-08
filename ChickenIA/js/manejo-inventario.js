@@ -67,11 +67,13 @@
     const panel = el('section');
     panel.className = 'inventory-record inventory-balance';
     const label = 'Saldo actual en ' + warehouses[warehouse];
+    const canAdd = !shareable && warehouse === 'cedis' && model.canWrite;
     panel.append(el('h3', label));
     if (!model.balance) {
       panel.append(el('p', model.balanceUnavailable
         ? 'No se pudo consultar el saldo actualizado.'
         : 'Aún no hay un conteo reciente para calcular el saldo.'));
+      if (canAdd) showEntryControl(panel);
       parent.append(panel);
       return;
     }
@@ -79,7 +81,9 @@
     const source = new Intl.DateTimeFormat('es-MX', {
       dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City'
     }).format(new Date(model.balance.countedAt));
-    const movement = warehouse === 'cedis' ? ' más las compras recibidas posteriores menos los pedidos posteriores.' : ' más las entradas posteriores desde CEDIS.';
+    const movement = warehouse === 'cedis'
+      ? ' más las compras recibidas y las entradas de inventario posteriores, menos los pedidos posteriores.'
+      : ' más las entradas posteriores desde CEDIS.';
     const basis = 'Conteo del ' + source + movement;
     panel.append(el('p', basis));
     const report = [label + ' · ' + categories[category], basis];
@@ -100,7 +104,92 @@
       report.push(item.name + ': ' + value);
     }
     if (shareable) panel.append(whatsappLink(report));
+    if (canAdd) showEntryControl(panel);
     parent.append(panel);
+  }
+
+  function showEntryControl(panel) {
+    const countedIds = new Set(model.counts[0]?.lines.map(line => line.id));
+    const products = model.catalog.filter(item => countedIds.has(item.id));
+    const open = el('button', 'Agregar inventario');
+    open.type = 'button';
+    if (!products.length) {
+      open.disabled = true;
+      panel.append(open, el('p', 'Registra un conteo para agregar inventario.'));
+      return;
+    }
+    open.setAttribute('aria-controls', 'inventory-entry-form');
+    open.setAttribute('aria-expanded', 'false');
+    const form = el('form');
+    form.id = 'inventory-entry-form';
+    form.className = 'inventory-entry-form';
+    form.hidden = true;
+    const fields = el('fieldset');
+    const productLabel = el('label', 'Producto');
+    const product = el('select');
+    product.required = true;
+    const placeholder = el('option', 'Selecciona un producto');
+    placeholder.value = '';
+    product.append(placeholder);
+    for (const item of products) {
+      const option = el('option', `${item.name} · ${item.unit}`);
+      option.value = item.id;
+      product.append(option);
+    }
+    productLabel.append(product);
+    const amountLabel = el('label', 'Cantidad');
+    const amount = el('input');
+    Object.assign(amount, { type: 'number', required: true, inputMode: 'decimal', min: '0.001', max: '1000000', step: '0.001' });
+    amountLabel.append(amount);
+    product.onchange = () => {
+      const whole = products.find(item => item.id === product.value)?.unit === 'pollos';
+      amount.step = amount.min = whole ? '1' : '0.001';
+    };
+    const noteLabel = el('label', 'Motivo de la entrada');
+    const note = el('textarea');
+    Object.assign(note, { rows: 2, required: true, maxLength: 1000 });
+    noteLabel.append(note);
+    fields.append(productLabel, amountLabel, noteLabel, el('button', 'Guardar entrada'));
+    form.append(fields);
+    open.onclick = () => {
+      if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
+      dirty = false;
+      pending = null;
+      form.reset();
+      form.hidden = !form.hidden;
+      open.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) product.focus();
+    };
+    form.oninput = () => { dirty = true; };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (busy) return;
+      const payload = { action: 'add-entry', id: product.value, qty: amount.valueAsNumber, note: note.value.trim() };
+      if (!payload.note) {
+        message('Escribe el motivo de la entrada.');
+        note.focus();
+        return;
+      }
+      const signature = JSON.stringify(payload);
+      if (pending?.signature !== signature) pending = { signature, requestId: crypto.randomUUID() };
+      busy = true;
+      fields.disabled = true;
+      message('Guardando entrada…');
+      try {
+        model = await api(endpoint, { ...payload, requestId: pending.requestId });
+        dirty = false;
+        pending = null;
+        render();
+        host.querySelector('[aria-controls="inventory-entry-form"]')?.focus();
+        message('Entrada guardada.');
+      } catch (error) {
+        message(error.message);
+      } finally {
+        busy = false;
+        fields.disabled = false;
+      }
+    };
+    panel.append(open, form);
   }
 
   function whatsappLink(report) {
@@ -348,6 +437,19 @@
       return;
     }
     showBalance(host, true);
+    if (warehouse === 'cedis') {
+      host.append(el('h3', 'Entradas de inventario'));
+      if (!model.entries?.length) host.append(el('p', 'Aún no hay entradas en los últimos seis días.'));
+      for (const { date, actor, at, note, id, qty } of model.entries ?? []) {
+        const panel = el('details');
+        panel.className = 'inventory-record';
+        const time = new Intl.DateTimeFormat('es-MX', { timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(new Date(at));
+        panel.append(el('summary', `${formatDate(date)} · ${time} · ${actor}`), el('p', note));
+        showLines(panel, [{ id, qty }]);
+        host.append(panel);
+      }
+      host.append(el('h3', 'Conteos físicos'));
+    }
     const history = model.counts.filter(count => count.date !== model.day);
     if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
     for (const record of history) {
