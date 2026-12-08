@@ -53,6 +53,14 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const result = await store.handle(today(new Date()), user, body);
         return res.status(200).json({ ...result, canWrite: user.role === 'manager' });
       }
+      if (action === 'rastro-cuaderno') {
+        if (!['manager','processor','dispatch','kitchen'].includes(user.role)) throw new InventoryError('Sin acceso al cuaderno de Rastro.',403);
+        const canWrite = ['manager','processor','dispatch'].includes(user.role);
+        if (req.method === 'POST' && !canWrite) throw new InventoryError('Sin permiso de captura.',403);
+        if (req.method === 'POST' && !req.headers.origin) throw new InventoryError('Origen no permitido.',403);
+        const result = await require('../lib/rastro-cuaderno').createStore().handle(req.query.date, user, req.method === 'POST' ? (req.body || {}) : undefined);
+        return res.status(200).json({ ...result, canWrite });
+      }
       if (action === 'physical-inventory') {
         if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);
         if (req.method === 'POST' && !req.headers.origin) throw new InventoryError('Origen no permitido.',403);

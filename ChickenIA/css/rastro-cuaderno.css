@@ -1,0 +1,28 @@
+.cuaderno {font-family:system-ui,sans-serif; margin:0}
+.cuaderno-main {max-width:90rem; margin:0 auto; padding:1rem clamp(.75rem,3vw,2.5rem)}
+.cuaderno-head h1 {margin:.55rem 0 1rem; font-size:clamp(1.6rem,4vw,2.4rem)}
+.cuaderno-head a {font-size:.92rem; color:inherit}
+.cuaderno [hidden] {display:none!important}
+.cuaderno-controls {display:flex; gap:.65rem 1rem; flex-wrap:wrap; align-items:center}
+.cuaderno-controls input,.cuaderno-controls button {min-height:2.5rem}
+.cuaderno-controls button {margin-inline-start:auto}
+.cuaderno-block {margin:0 0 1.1rem}
+.cuaderno-block h2 {font-size:1.14rem; margin:0 0 .35rem}
+.cuaderno-block small {font-weight:normal; margin-inline-start:.5rem}
+.cuaderno-scroll {width:100%;overflow:auto;border:1px solid #a4aab781;border-radius:.45rem}
+.cuaderno table {width:100%;min-width:66rem;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.cuaderno th,.cuaderno td {padding:.28rem .4rem; border-block-end:1px solid #a4aab751}
+.cuaderno thead th {font-size:.67rem; line-height:1.15; background:#17213e;color:#fff; text-align:center}
+.cuaderno th:first-child {width:6rem;text-align:left}
+.cuaderno-block[data-product=cpik] th:first-child,.cuaderno-block:not([data-product=cpik]) th:nth-child(2) {position:sticky;left:0;z-index:1;text-align:left}
+.cuaderno tbody th {background:#f8f2e9;color:#17213e}
+.cuaderno tbody th {font-size:.77rem}
+.cuaderno tbody tr:last-child > * {border-bottom:0}
+.cuaderno input {box-sizing:border-box}
+.cuaderno table input {width:100%;min-height:2rem;font:inherit;font-size:.9rem;text-align:center;padding:.2rem;border:1px solid #a4aab7aa;border-radius:.25rem;color:inherit;background:transparent}
+.cuaderno table input::placeholder {opacity:.77;color:inherit}
+.cuaderno td.cuaderno-total {text-align:center;font-variant-numeric:tabular-nums;background:#9cabd321;font-weight:700}
+.cuaderno input:focus-visible,.cuaderno-scroll:focus-visible {outline:2px solid #ba2441;outline-offset:1px}
+@media(max-width:480px){.cuaderno-controls button{margin:0}.cuaderno table input{min-height:2.65rem}}
+.cuaderno thead th:nth-child(-n+2) {width:5rem}
+.cuaderno-block:not([data-product=cpik]) td:first-child input {min-width:3rem}

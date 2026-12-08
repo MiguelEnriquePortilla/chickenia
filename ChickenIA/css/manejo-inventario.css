@@ -252,3 +252,12 @@
   .vegetable-order-lines { padding-inline: 12px; }
   .vegetable-order .vegetable-order-quantity input[type="number"] { width: 4.5rem; }
 }
+
+.inventory-rastro-link {
+ display: flex;
+ flex-direction: column;
+ gap: .2rem;
+ margin-bottom: .8rem;
+ text-decoration: none;
+}
+.inventory-rastro-link span { font-size: .85rem; font-weight: 500; }
