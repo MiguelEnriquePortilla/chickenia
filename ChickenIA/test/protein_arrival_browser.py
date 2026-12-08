@@ -142,7 +142,7 @@ try:
         assert saved["cedis"]["MERPOL:0"] == 20
         assert len(saved["orders"]) == 1
         assert saved["orders"][0]["receivedAtCapture"]
-        page.locator("summary").get_by_text("Vegetales (kg)", exact=True).click()
+        page.locator("summary").get_by_text("Vegetales / Secos / Limpieza", exact=True).click()
         page.get_by_role("spinbutton", name=re.compile("Zanahoria", re.I)).fill("2.125")
         page.get_by_role("spinbutton", name=re.compile("Papa Alfa", re.I)).fill("1.5")
         save.click()

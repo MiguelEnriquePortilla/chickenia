@@ -33,7 +33,8 @@ test('one capture updates both locations and daily production changes the branch
     assert.equal(state.cedis['PEREGRINA:19'],undefined);
     assert.equal(state.cedis['legacy:RAS-010'],undefined);
     assert.equal(state.aliases['PEREGRINA:19'],'legacy:SEC-002');
-    assert.ok(state.catalog.every(item=>item.unit==='kg'||item.supplier==='MERPOL'&&item.unit==='pollos'));
+    assert.deepEqual(state.catalog.filter(item => item.unit === 'L').map(item => item.id), ['cedis:leche', 'cedis:salsa-de-soya']);
+    assert.ok(state.catalog.filter(item => item.unit !== 'L').every(item => item.unit === 'kg' || item.supplier === 'MERPOL' && item.unit === 'pollos'));
     const [audit]=await query("SELECT data->'previousUnits' AS prior FROM cedis_inventory");
     assert.deepEqual(audit.prior.cedis['PEREGRINA:19'],{qty:458,unit:'bultos'});
     assert.equal(state.orderCatalog.length,23);

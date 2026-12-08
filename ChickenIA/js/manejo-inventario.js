@@ -5,7 +5,7 @@
   const receipt = params.get('recepcion');
   const category = params.get('inventario');
   const warehouse = params.get('almacen');
-  const categories = { proteinas: 'Proteínas', vegetales: 'Vegetales' };
+  const categories = { proteinas: 'Proteínas', vegetales: 'Vegetales / Secos / Limpieza' };
   const warehouses = { cedis: 'CEDIS', sucursal: 'Sucursal' };
   const receiptMode = Object.hasOwn(categories, receipt);
   const countMode = Object.hasOwn(categories, category) && Object.hasOwn(warehouses, warehouse);
@@ -20,7 +20,7 @@
   const status = document.getElementById('inventory-status');
   const title = document.getElementById('inventory-title');
   const back = document.getElementById('inventory-back');
-  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de CEDIS · Vegetales' };
+  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de CEDIS · Vegetales / Secos / Limpieza' };
   title.textContent = receiptMode ? labels[receipt] : `${warehouses[warehouse]} · ${categories[category]}`;
   document.title = `${title.textContent} | Chicken ChicanIA`;
   document.getElementById('inventory-cards').hidden = true;

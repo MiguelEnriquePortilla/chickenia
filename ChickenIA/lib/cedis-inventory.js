@@ -23,6 +23,18 @@ const paperItems = new Map(paperOrder.map(([id,label,sku,name,unit])=>[id,{id,la
 for(const {id,name,unit} of paperItems.values()){
   if(name) catalog.push({id,name,unit:'kg',originalUnit:unit,supplier:null,place:'Almacén',branch:addedVegetables.has(id)?'Vegetales':null});
 }
+// Keep these IDs separate from older stock records that use package units.
+const dryAndCleaning = [
+  ['cedis:arroz', 'Arroz', 'kg'],
+  ['cedis:sal', 'Sal', 'kg'],
+  ['cedis:harina', 'Harina', 'kg'],
+  ['cedis:leche', 'Leche', 'L'],
+  ['cedis:salsa-de-soya', 'Salsa de soya', 'L'],
+  ['cedis:jabon', 'Jabón', 'kg'],
+];
+for (const [id, name, unit] of dryAndCleaning) {
+  catalog.push({ id, name, unit, originalUnit: unit, supplier: null, place: 'Almacén', branch: 'Vegetales' });
+}
 const skuLinks = new Map(paperOrder.filter(([, ,sku])=>sku).map(([id,,sku])=>[sku,id]));
 for(const [sku,id] of [['VER-007','CENTRAL DE ABASTOS:1'],['VER-010','CENTRAL DE ABASTOS:3']])skuLinks.set(sku,id);
 async function legacyCatalog(query) {

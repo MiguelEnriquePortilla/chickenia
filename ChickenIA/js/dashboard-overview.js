@@ -16,8 +16,8 @@
   const sections = [
     ['cedis', 'proteinas', 'CEDIS · Proteínas'],
     ['sucursal', 'proteinas', 'Sucursal · Proteínas'],
-    ['cedis', 'vegetales', 'CEDIS · Vegetales'],
-    ['sucursal', 'vegetales', 'Sucursal · Vegetales'],
+    ['cedis', 'vegetales', 'CEDIS · Vegetales / Secos / Limpieza'],
+    ['sucursal', 'vegetales', 'Sucursal · Vegetales / Secos / Limpieza'],
   ];
   let revision = 0;
   let report;

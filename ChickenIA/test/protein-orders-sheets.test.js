@@ -57,8 +57,14 @@ test('vegetable orders and corrections stay separate from proteins',async()=>{
  const body={action:'request-delivered',requestId:'3bc15792-17f1-41fa-a6c2-a43c06389284',lines:[{id:'CENTRAL DE ABASTOS:4',qty:8},{id:'CENTRAL DE ABASTOS:0',qty:2}]};
  let result=await store.save(body,user,'2026-11-28');assert.equal(sheetId,2604);assert.equal(result.orders[0].actual['CENTRAL DE ABASTOS:4'],8);
  await store.save(body,user,'2026-11-28');assert.equal(rows.length,1);
+ const newItems = ['arroz', 'sal', 'harina', 'leche', 'salsa-de-soya', 'jabon']
+   .map(name => ({ id: 'cedis:' + name, qty: 1.5 }));
+ const added = await store.save({
+   action: 'request-delivered', requestId: '332cba29-2dfb-4b68-84e7-44cf91a7c7a2', lines: newItems,
+ }, user, '2026-11-28');
+ assert.deepEqual(added.orders[0].actual, Object.fromEntries(newItems.map(({id,qty}) => [id,qty])));
  let order=result.orders[0];result=await store.save({action:'amend-quantity',requestId:'f6f2a127-4bc2-49bb-b61b-dc9dcce6a5c4',orderId:order.id,revision:1,lines:[{id:'CENTRAL DE ABASTOS:4',qty:6.5}],note:'Correccion'},user,'2026-11-28');
- assert.equal(result.orders[0].actual['CENTRAL DE ABASTOS:4'],6.5);assert.equal(result.adjustments[0].before,8);
+ assert.equal(result.orders.find(item => item.id === order.id).actual['CENTRAL DE ABASTOS:4'],6.5);assert.equal(result.adjustments[0].before,8);
  await assert.rejects(store.save({...body,requestId:'56334647-0842-4140-bc6d-0b5f3478b0aa',lines:[{id:'MERPOL:0',qty:1}]},user,'2026-11-28'),{status:400});
 });
 test('vegetable API routes new orders and corrections without Neon',async()=>{

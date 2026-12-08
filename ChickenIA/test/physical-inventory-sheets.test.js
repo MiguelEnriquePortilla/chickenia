@@ -76,6 +76,36 @@ test('counts preserve zero, isolate warehouse and category, and correct only rec
   await assert.rejects(store.handle('cedis', 'vegetales', '2026-12-05', user, { ...correction, requestId: randomUUID(), revision: 2 }), { status: 400 });
 });
 
+test('CEDIS can count flour and restore its uncounted state with an audited correction', async () => {
+  const { rows, store } = fakeSheet();
+  const args = ['cedis', 'vegetales', day, user];
+  const initial = await store.handle(...args);
+  assert.equal(initial.catalog.length, 25);
+  assert.deepEqual(initial.catalog.slice(-6).map(({ name, unit }) => [name, unit]), [
+    ['Arroz', 'kg'], ['Sal', 'kg'], ['Harina', 'kg'],
+    ['Leche', 'L'], ['Salsa de soya', 'L'], ['Jabón', 'kg'],
+  ]);
+
+  const save = (revision, lines, note = '') => store.handle(...args, {
+    date: day, revision, requestId: randomUUID(), lines, note,
+  });
+  const existing = [{ id, qty: 60 }];
+  await save(0, existing);
+  const flour = { id: 'cedis:harina', qty: 4 };
+  const trial = await save(1, [...existing, flour], 'Conteo de prueba');
+  const { inventoryBalance } = require('../lib/physical-inventory-sheets');
+  const at = new Date(Date.parse(trial.counts[0].countedAt) + 1000).toISOString();
+  const orders = [{ date: day, movementAt: at, receivedAtCapture: true, actual: { [flour.id]: 2 } }];
+  const purchases = [{ date: day, at, received: true, lines: [{ ...flour, qty: 3 }] }];
+  const balance = result => inventoryBalance('cedis', result.counts[0], orders, day, purchases);
+  assert.equal(balance(trial).lines.find(line => line.id === flour.id).qty, 5);
+  await assert.rejects(save(2, existing), /motivo/);
+  const restored = await save(2, existing, 'Revertir conteo de prueba');
+  assert.deepEqual(balance(restored).lines, [{ ...existing[0], counted: 60, sent: 0 }]);
+  assert.deepEqual(JSON.parse(rows[1][6]).lines.at(-1), flour);
+  assert.equal(restored.counts[0].note, 'Revertir conteo de prueba');
+});
+
 test('concurrent revisions cannot overwrite each other and reject reuse with changed data', async () => {
   const { rows, store } = fakeSheet();
   const command = { date: day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 1 }] };

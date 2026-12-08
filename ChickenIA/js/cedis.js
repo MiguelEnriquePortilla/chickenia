@@ -46,7 +46,7 @@
     const form = el('form');
     const fields = items.map(item => inputRow(item,hint(item),values[item.id],label));
     const vegetables = foldVegetables ? el('details') : null;
-    vegetables?.append(el('summary','Vegetales (kg)'));
+    vegetables?.append(el('summary','Vegetales / Secos / Limpieza'));
     for(const [index, field] of fields.entries()){
       field.input.required = requireAll;
       if(arrival) field.input.min = '.001';
@@ -151,7 +151,7 @@
   const capturePage = capture || orderCapture;
   if(mode === 'request'){
     const fromInventory = orderCapture && params.get('desde') === 'inventario';
-    const heading = fromInventory ? `Pedido a CEDIS · ${proteinOrder?'Proteínas':'Vegetales'}` :
+    const heading = fromInventory ? `Pedido a CEDIS · ${proteinOrder?'Proteínas':'Vegetales / Secos / Limpieza'}` :
       ({capture:'Registrar llegada a Sucursal',rastro:'Pedido a Rastro',history:'Historial de pedidos'}[view] || 'Pedido de hoy · Almacén');
     page.querySelector('h1').textContent=heading;
     document.title=heading+' · Chicken ChicanIA';
@@ -275,7 +275,7 @@
     } else if(mode === 'branch'){
       for(const group of ['Proteínas','Vegetales']){
         const section = el('section');
-        section.append(el('h2',group));
+        section.append(el('h2',group === 'Vegetales' ? 'Vegetales / Secos / Limpieza' : group));
         for(const item of model.branch.filter(item=>item.branch===group)){
           const balance = item.balance == null ? 'Sin dato' : item.balance + ' ' + item.unit;
           const inCedis = model.cedis[item.id] == null ? 'Sin dato' : model.cedis[item.id] + ' ' + item.unit;
@@ -335,7 +335,7 @@
         .reduce((total,arrival)=>total+arrival.qty,0)]));
       const format = new Intl.NumberFormat('es-MX',{maximumFractionDigits:3});
       host.append(
-        el('p','Captura los pollos y abre Vegetales (kg) para anotar el pedido recibido. El pollo se descuenta de Rastro salvo que marques que el conteo de hoy ya lo descontó. Los vegetales se guardan en el historial sin cambiar existencias de CEDIS.'),
+        el('p','Captura los pollos y abre Vegetales / Secos / Limpieza para anotar el pedido recibido. El pollo se descuenta de Rastro salvo que marques que el conteo de hoy ya lo descontó. Los otros productos se guardan en el historial sin cambiar existencias de CEDIS.'),
         lineForm(items,{label:'Guardar llegada',arrival:true,changed:arrivalChanged,
           onEmpty:()=>{status.textContent='Escribe la cantidad de pollos o de vegetales que llegó.';},
           hint:item=>{
