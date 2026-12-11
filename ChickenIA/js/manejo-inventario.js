@@ -12,6 +12,10 @@
   const branchOrderMode = !receiptMode && countMode && warehouse === 'sucursal';
   if (!receiptMode && !countMode) {
     document.body.classList.add('inventory-cover');
+    if (params.get('test') === '1') {
+      const production = document.querySelector('.inventory-card-action');
+      production.href = '/produccion-del-dia.html?test=1';
+    }
     return;
   }
 

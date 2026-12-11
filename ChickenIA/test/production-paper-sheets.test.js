@@ -28,3 +28,21 @@ test('production source combines preserved earlier records and Sheets after cuto
  const rows=await productionRows(query,'2026-11-28','2026-11-30');
  assert.deepEqual(queries,[['2026-11-28','2026-11-28']]);assert.deepEqual(rows.map(row=>row.data),[['old'],['new']]);
 });
+test('the new production screen only accesses Sheets dates', async () => {
+  const auth = require('../lib/inventory-auth');
+  const handler = require('../lib/production-paper-handler');
+  const original = auth.authenticate;
+  auth.authenticate = () => ({ name: 'NANCY', role: 'manager' });
+  try {
+    const query = { action: 'paper-get', date: '2026-11-28', source: 'sheets' };
+    let code;
+    await handler({ method: 'GET', query }, {
+      setHeader() {},
+      status(status) { code = status; return this; },
+      json() {}
+    });
+    assert.equal(code, 409);
+  } finally {
+    auth.authenticate = original;
+  }
+});

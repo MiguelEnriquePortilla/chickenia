@@ -1,0 +1,51 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Producción del día | Chicken ChicanIA</title>
+  <link rel="icon" href="/icons/chicania-launch-32.png">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/brand-theme.css">
+  <link rel="stylesheet" href="/css/supervision-workspace.css">
+  <link rel="stylesheet" href="/css/manejo-inventario.css">
+  <link rel="stylesheet" href="/css/produccion-del-dia.css">
+  <script defer src="/js/cedis.js"></script>
+  <script defer src="/js/produccion-del-dia.js"></script>
+</head>
+<body class="home-page inventory-section-page">
+  <div class="home-screen">
+    <header class="home-header daily-header">
+      <div class="home-brand">
+        <img src="/icons/sello-2026.png" width="42" height="42" alt="">
+        <div class="chicania-wordmark">
+          <span>Chicken Chican<strong class="brand-ia">IA</strong></span>
+          <span class="chicania-credit">powered by <strong>fudiGPT</strong></span>
+        </div>
+      </div>
+      <a class="inventory-back-link" href="/manejo-inventario.html">Manejo de inventario</a>
+    </header>
+    <main class="home-content inventory-home production-day">
+      <h1>Producción del día</h1>
+      <div id="production-login"></div>
+      <div class="production-filters" hidden>
+        <label>Fecha <input type="date" id="production-date" required></label>
+        <label>Área <select id="production-area" disabled></select></label>
+        <span id="production-person"></span>
+      </div>
+      <p id="production-status" role="status">Cargando…</p>
+      <form id="production-form" novalidate hidden>
+        <p>Deja en blanco lo pendiente. Anota 0 cuando la cantidad sea cero.</p>
+        <p id="rosti-note">Rosticero puede registrar hasta 30 pollos al día. Captura el pollo adicional y la costilla en Hornos.</p>
+        <div id="production-products"></div>
+        <div class="production-actions">
+          <button type="submit" id="production-save" disabled>Guardar producción</button>
+          <button type="button" id="production-reload" hidden>Recargar versión guardada</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

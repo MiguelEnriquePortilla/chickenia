@@ -7,9 +7,12 @@ module.exports=async(req,res,queryOverride,sheetsOverride)=>{
   const date=req.method==='GET'?req.query.date:req.body?.date;
   const sheets=require('./production-paper-sheets');
   const test=req.query?.test==='1';
+  const sheetsOnly=req.query?.source==='sheets';
+  if(sheetsOnly&&typeof date!=='string')throw Object.assign(Error('Fecha inválida.'),{status:400});
+  if(sheetsOnly&&!test&&date<sheets.CUTOVER)throw Object.assign(Error('Esta captura está disponible desde el 29 de noviembre de 2026.'),{status:409});
   if(test&&user.name!=='MIGUEL')throw Object.assign(Error('Prueba disponible para Direccion.'),{status:403});
   if(!queryOverride&&req.method==='POST'&&!test&&date<sheets.CUTOVER)throw Object.assign(Error('Esta fecha se conserva para conciliacion.'),{status:409});
-  const service=!queryOverride&&(test||date>=sheets.CUTOVER)
+  const service=sheetsOnly||(!queryOverride&&(test||date>=sheets.CUTOVER))
    ? (sheetsOverride||sheets.configured(test))
    : paper.service(queryOverride||((s,p)=>require('@neondatabase/serverless').neon(process.env.DATABASE_URL)(s,p)));
 

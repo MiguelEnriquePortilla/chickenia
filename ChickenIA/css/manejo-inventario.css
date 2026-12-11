@@ -24,7 +24,7 @@
   align-items: start;
   gap: 16px;
 }
-.inventory-cover .inventory-card > summary {
+.inventory-cover .inventory-card > :is(summary,.inventory-card-action) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -40,7 +40,7 @@
   text-decoration: none;
 }
 .inventory-cover .inventory-card[open] > summary { border-color: var(--tile-ink); }
-.inventory-cover .inventory-card > summary strong {
+.inventory-cover .inventory-card > :is(summary,.inventory-card-action) strong {
   z-index: 1;
   font-size: clamp(1.55rem, 4vw, 2rem);
   font-weight: 740;
@@ -68,16 +68,16 @@
 }
 .inventory-cover .inventory-card:nth-child(even) svg { transform: rotate(9deg); }
 @media (hover: hover) {
-  .inventory-cover .inventory-card > summary:hover { border-color: var(--tile-ink); }
+  .inventory-cover .inventory-card > :is(summary,.inventory-card-action):hover { border-color: var(--tile-ink); }
 }
 @media (min-width: 620px) {
   .inventory-cover #inventory-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  .inventory-cover .inventory-card > summary { min-height: 220px; padding: 25px; }
+  .inventory-cover .inventory-card > :is(summary,.inventory-card-action) { min-height: 220px; padding: 25px; }
   .inventory-cover .inventory-card-art svg { width: min(55%, 135px); }
 }
 @media (min-width: 1160px) {
   .inventory-cover #inventory-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .inventory-cover .inventory-card > summary { min-height: 258px; }
+  .inventory-cover .inventory-card > :is(summary,.inventory-card-action) { min-height: 258px; }
   .inventory-cover .inventory-card-art { width: 76%; height: 67%; }
   .inventory-cover .inventory-card-art svg { width: 61%; }
 }
@@ -99,15 +99,15 @@
 
 .inventory-back-link:is(:hover, :focus-visible) { color: var(--home-ink); }
 
-.inventory-card > summary {
+.inventory-card > :is(summary,.inventory-card-action) {
   cursor: pointer;
   list-style: none;
   font-size: 1.2rem;
   font-weight: 750;
 }
 
-.inventory-card > summary::-webkit-details-marker { display: none; }
-.inventory-card > summary:focus-visible { outline: 3px solid #d9a441; outline-offset: 3px; }
+.inventory-card > :is(summary,.inventory-card-action)::-webkit-details-marker { display: none; }
+.inventory-card > :is(summary,.inventory-card-action):focus-visible { outline: 3px solid #d9a441; outline-offset: 3px; }
 .inventory-card[open] > summary { background: var(--chicania-active); color: var(--chicania-active-ink); }
 
 .inventory-card-links, .inventory-record {
@@ -255,4 +255,10 @@
   .vegetable-order .inventory-row { gap: 8px; }
   .vegetable-order-lines { padding-inline: 12px; }
   .vegetable-order .vegetable-order-quantity input[type="number"] { width: 4.5rem; }
+}
+
+@media (min-width: 1160px) {
+  .inventory-cover #inventory-cards:has(.inventory-card-action) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
