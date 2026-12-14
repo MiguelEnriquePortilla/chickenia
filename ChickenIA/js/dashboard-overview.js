@@ -15,9 +15,9 @@
   };
   const sections = [
     ['cedis', 'proteinas', 'CEDIS · Proteínas'],
-    ['sucursal', 'proteinas', 'Sucursal · Proteínas'],
+    ['sucursal', 'proteinas', 'Recibido en Sucursal · Proteínas'],
     ['cedis', 'vegetales', 'CEDIS · Vegetales / Secos / Limpieza'],
-    ['sucursal', 'vegetales', 'Sucursal · Vegetales / Secos / Limpieza'],
+    ['sucursal', 'vegetales', 'Recibido en Sucursal · Vegetales / Secos / Limpieza'],
   ];
   let revision = 0;
   let report;
@@ -45,44 +45,87 @@
     return reviewed.length + ' de ' + areas.length + ' áreas revisadas';
   }
 
-  function production(data, flags) {
-    if (!data) {
-      flags.push('Producción: datos no disponibles.');
-      return 'Datos no disponibles';
+  async function productionForDay(day) {
+    const date = encodeURIComponent(day);
+    const response = await fetch('/api/inventory?action=paper-get&source=sheets&date=' + date, { cache: 'no-store' });
+    // Only dates before the Sheets cutover use the archived production log.
+    if (response.status === 409) {
+      const data = await read('inventory?action=daily-overview&date=' + date);
+      return { ...data.production, archived: true };
     }
-    const record = data.production;
-    if (!record?.revision) {
-      flags.push('Producción: sin captura.');
-      return 'Sin captura';
+    return response.ok ? response.json() : null;
+  }
+
+  function production(data, flags, text) {
+    const host = byId('daily-captures');
+    host.replaceChildren();
+    if (!data || !data.revision) {
+      const status = data ? 'Sin captura' : 'Datos no disponibles';
+      flags.push('Producción: ' + status.toLowerCase() + '.');
+      host.append(el('p', status));
+      return status;
     }
-    const { active, pendingBatches, missing } = record.totals;
-    if (pendingBatches) flags.push('Producción: ' + pendingBatches + ' tandas pendientes.');
-    if (missing?.length) flags.push('Producción: ' + missing.length + ' datos o revisiones pendientes.');
-    return (record.finalized ? 'Finalizada' : 'En captura') + ' · ' + active + ' productos';
+    if (data.archived) {
+      const totals = data.totals;
+      const summary = 'Archivo · ' + totals.active + ' productos · ' + totals.pendingBatches + ' tandas pendientes';
+      const quantities = 'Pollo producido: ' + (totals.chickenTotal ?? 'Pendiente') + ' pollos · Costilla: ' + (totals.costillaKg ?? 'Pendiente') + ' kg';
+      host.append(el('p', quantities));
+      text.push(quantities);
+      return summary;
+    }
+    const rows = new Map(data.lines.map(row => [row.id, row]));
+    const totals = new Map();
+    let active = 0, pending = 0, area;
+    for (const item of data.catalog) {
+      const row = rows.get(item.id);
+      if (!row || [row.previous, row.initial, row.additional, row.closing].every(v => v == null)) continue;
+      if (item.area !== area) {
+        area = item.area;
+        host.append(el('h3', area));
+        text.push(area);
+      }
+      active++;
+      const unit = item.custom ? row.unit : item.unit;
+      const name = item.custom ? row.name : item.name;
+      const qty = value => value == null ? 'Sin dato' : number.format(value) + ' ' + unit;
+      const made = row.initial == null && row.additional == null ? null : (row.initial ?? 0) + (row.additional ?? 0);
+      if (made != null) totals.set(unit, (totals.get(unit) ?? 0) + made);
+      if (row.closing == null) pending++;
+      const title = name + ' · Producción registrada: ' + qty(made);
+      const detail = 'Previo: ' + qty(row.previous) + ' · Inicial: ' + qty(row.initial)
+        + ' · Adicional: ' + qty(row.additional) + ' · Cierre: ' + (row.closing == null ? 'Pendiente' : qty(row.closing));
+      const card = el('article');
+      card.append(el('strong', title), el('p', detail));
+      host.append(card);
+      text.push(title, detail);
+    }
+    if (!active) host.append(el('p', 'Sin cantidades registradas.'));
+    if (pending) flags.push('Producción: ' + pending + ' productos sin cierre.');
+    const amounts = Array.from(totals, ([unit, value]) => number.format(value) + ' ' + unit);
+    return [active + (active === 1 ? ' producto' : ' productos'), ...amounts].join(' · ');
   }
 
   async function inventorySection([warehouse, category, name], day) {
     const cedis = warehouse === 'cedis';
-    const isToday = day === dateInMexico.format(new Date());
     const query = 'physical-inventory&location=cedis&category=' + category + '&date=' + day;
     const orderAction = category === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables';
     try {
       const data = await api(cedis ? query : orderAction);
       if (!cedis) {
         const earliest = new Date(data.day + 'T12:00:00Z');
-        earliest.setUTCDate(earliest.getUTCDate() - 5);
+        earliest.setUTCDate(earliest.getUTCDate() - 6);
         if (day < earliest.toISOString().slice(0, 10) || day > data.day) {
           return { name, status: 'Fuera del historial de inventario' };
         }
       }
-      if (data.balanceUnavailable) return { name, status: 'Datos no disponibles', isToday };
+      if (data.balanceUnavailable) return { name, status: 'Datos no disponibles' };
       const values = cedis
         ? new Map(data.balance?.lines.map(line => [line.id, line.qty]))
         : orderTotals(data.orders, day);
-      if (!values.size) return { name, status: 'Sin captura', isToday };
+      if (!values.size) return { name, status: cedis ? 'Sin conteo' : 'Sin entregas registradas' };
       const lines = data.catalog.filter(item => cedis || values.has(item.id))
         .map(item => ({ ...item, qty: values.get(item.id) ?? null }));
-      return { name, lines, isToday, countedAt: data.balance?.countedAt };
+      return { name, lines, countedAt: data.balance?.countedAt };
     } catch (error) {
       return { name, status: error.status === 422 ? 'Fuera del historial de inventario' : 'Datos no disponibles' };
     }
@@ -90,9 +133,11 @@
 
   function renderInventory(records, flags) {
     detail.replaceChildren();
-    const text = [];
+    const note = 'Sucursal muestra las entregas del día. El remanente está pendiente de confirmar.';
+    const text = [note];
+    detail.append(el('p', note));
     let available = 0;
-    records.forEach(({ name, lines, status, isToday, countedAt }, index) => {
+    records.forEach(({ name, lines, status, countedAt }) => {
       const box = el('section');
       const title = el('h3', name);
       box.append(title);
@@ -121,12 +166,6 @@
         if (missing) flags.push(name + ': ' + missing + (missing === 1 ? ' producto sin conteo.' : ' productos sin conteo.'));
         box.append(list);
       }
-      const [warehouse, category] = sections[index];
-      if (isToday) {
-        const link = el('a', 'Abrir en Manejo de inventario');
-        link.href = '/manejo-inventario.html?almacen=' + warehouse + '&inventario=' + category;
-        box.append(link);
-      }
       detail.append(box);
     });
     const headline = records.slice(0, 2).flatMap(({ name, lines }) => {
@@ -137,16 +176,42 @@
     return { summary: headline.length ? headline.join(' · ') : available + ' de 4 secciones con datos', text };
   }
 
-  async function load(day) {
+  function renderWeek(day) {
+    const nav = byId('overview-week');
+    const today = dateInMexico.format(new Date());
+    const label = new Intl.DateTimeFormat('es-MX', { weekday: 'short', timeZone: 'UTC' });
+    nav.replaceChildren();
+    for (let offset = 6; offset >= 0; offset--) {
+      const value = new Date(today + 'T12:00:00Z');
+      value.setUTCDate(value.getUTCDate() - offset);
+      const iso = value.toISOString().slice(0, 10);
+      const button = el('button', offset ? label.format(value).replace('.', '') : 'Hoy');
+      button.type = 'button';
+      button.append(el('strong', value.getUTCDate()));
+      button.setAttribute('aria-label', shortDate.format(value));
+      if (iso === day) button.setAttribute('aria-current', 'date');
+      button.onclick = () => {
+        date.value = iso;
+        date.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      nav.append(button);
+    }
+  }
+
+  async function load(day, refresh = false) {
     if (!day) return;
     const request = ++revision;
     share.disabled = true;
     report = null;
-    detail.replaceChildren(el('p', 'Consultando inventario…'));
-    for (const id of ['overview-supervision', 'overview-production', 'overview-inventory']) byId(id).textContent = 'Consultando…';
+    if (!refresh) {
+      renderWeek(day);
+      byId('daily-captures').replaceChildren(el('p', 'Consultando producción…'));
+      detail.replaceChildren(el('p', 'Consultando inventario…'));
+      for (const id of ['overview-supervision', 'overview-production', 'overview-inventory']) byId(id).textContent = 'Consultando…';
+    }
     const [checks, productionData, records] = await Promise.all([
       read('summary?calibre=1&date=' + encodeURIComponent(day)).catch(() => null),
-      read('inventory?action=daily-overview&date=' + encodeURIComponent(day)).catch(() => null),
+      productionForDay(day).catch(() => null),
       Promise.all(sections.map(section => inventorySection(section, day))),
     ]);
     if (request !== revision) return;
@@ -154,14 +219,15 @@
     const productionFlags = [];
     const inventoryFlags = [];
     const checksText = supervision(checks, day, supervisionFlags);
-    const productionText = production(productionData, productionFlags);
+    const products = [];
+    const productionText = production(productionData, productionFlags, products);
     const inventory = renderInventory(records, inventoryFlags);
     const status = (text, detail) => detail ? text + ' \u00b7 ' + detail : text;
     const supervisionPending = supervisionFlags.filter(text => !text.endsWith('datos no disponibles.'))
       .map(text => text.replace(/^Supervisi\u00f3n: /, '').replace(/\.$/, ''));
     byId('overview-supervision').textContent = status(checksText, supervisionPending.join(' \u00b7 '));
     byId('overview-production').textContent = status(productionText,
-      productionData?.production?.revision && productionFlags.map(text => text.replace(/^Producci\u00f3n: /, '').replace(/\.$/, '')).join(' \u00b7 '));
+      productionData?.revision && productionFlags.map(text => text.replace(/^Producci\u00f3n: /, '').replace(/\.$/, '')).join(' \u00b7 '));
     byId('overview-inventory').textContent = status(inventory.summary, inventoryFlags.length
       ? inventoryFlags.length + (inventoryFlags.length === 1 ? ' observaci\u00f3n' : ' observaciones') : '');
     const flags = [...supervisionFlags, ...productionFlags, ...inventoryFlags];
@@ -169,7 +235,7 @@
     report = {
       date: day,
       text: ['Resumen del día · Chicken ChicanIA', day, '', 'Pendientes del día', ...priorities.map(text => '• ' + text),
-        '', 'Supervisión: ' + checksText, 'Producción: ' + productionText, '', 'Inventario y pedidos', ...inventory.text].join('\n'),
+        '', 'Supervisión: ' + checksText, 'Producción: ' + productionText, ...products, '', 'Inventario y pedidos', ...inventory.text].join('\n'),
     };
     share.disabled = false;
   }

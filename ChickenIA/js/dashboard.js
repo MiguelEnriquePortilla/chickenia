@@ -73,7 +73,7 @@ async function init() {
     state.locations = await api('locations');
   } catch (err) {
     $('#areas').innerHTML = `<p class="loading">No se pudo conectar con la base de datos: ${err.message}</p>`;
-    loadDailyCaptures();
+
     return;
   }
 
@@ -83,11 +83,14 @@ async function init() {
     load();
   }
 
-  setInterval(load, 60000);
+  setInterval(() => {
+    load();
+    window.DashboardOverview?.load(state.date, true);
+  }, 60000);
 }
 
 async function load() {
-  const daily = loadDailyCaptures();
+
   if (!state.location) return;
   const day = state.date;
     const proteins=loadProteinOverview(),rastro=loadRastroOverview();
@@ -97,7 +100,7 @@ async function load() {
     window.ChickenTimeline?.refresh(summary);
     renderStatusBar(summary);
     renderSummary(summary);
-      await Promise.all([daily,proteins,rastro]);
+      await Promise.all([proteins,rastro]);
   } catch (err) {
     console.error(err);
   }
@@ -127,20 +130,6 @@ async function load() {
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 30;
 
-async function loadDailyCaptures(){
-  const host=document.getElementById('daily-captures'),date=state.date;
-  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money=v=>v===null?'Pendiente':new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(v/100);
-  try{
-    const d=await api('inventory?action=daily-overview&date='+encodeURIComponent(date));
-    if(state.date!==date)return;
-    window.DashboardReports?.set('production',d,date);
-    const p=d.production;
-    const status=r=>!r?.revision?'Sin captura':r.finalized?'Finalizado':'Borrador · Provisional';
-    host.innerHTML=`<h2>Producción</h2><div class="feed-list"><article class="feed-card"><div class="daily-columns">
-      <section><p>${status(p)}</p>${p.revision?`<p>${p.totals.active} productos del día · ${p.totals.pendingBatches} tandas pendientes</p><p>${p.totals.missing.length} datos o revisiones pendientes</p><p>Pollo producido: ${p.totals.chickenTotal??"Pendiente"} pollos · Costilla: ${p.totals.costillaKg??"Pendiente"} kg</p>`:''}</section></div><div class="feed-actions"><a href="/produccion-diaria.html?date=${encodeURIComponent(date)}">Ver producción</a></div></article></div>`;
-  }catch(e){if(state.date===date)host.innerHTML='<h2>Producción</h2><p>'+esc(e.message)+'</p>';}
-}
 const prevAreaStatus = {};
 
 function renderStatusBar(summary) {

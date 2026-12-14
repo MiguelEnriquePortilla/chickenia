@@ -74,6 +74,7 @@
 
 <main class="dashboard-grid">
   <section class="dashboard-overview" aria-label="Resumen operativo">
+    <nav id="overview-week" aria-label="Últimos siete días"></nav>
     <div class="overview-cards">
       <details class="summary-section overview-card" id="resumen-evaluation" data-area-tone="cocina">
         <summary><span class="overview-title">Supervisi&oacute;n</span><span class="overview-status" id="overview-supervision">Consultando&hellip;</span></summary>
@@ -98,6 +99,7 @@
     </div>
   <details class="summary-section overview-card overview-archive" data-area-tone="ayudante_general" id="resumen-informes-anteriores">
     <summary><span class="overview-title">Reportes anteriores</span></summary>
+    <p>Archivo del sistema anterior. Estas cifras se conservan para consulta y se excluyen del saldo actual.</p>
     <details class="summary-section" id="resumen-proteins"><summary>Proteínas</summary><div class="summary-section-tools"><button type="button" data-summary-report="proteins" disabled>Compartir por WhatsApp</button></div><section id="protein-overview" aria-label="Inventario de Proteínas" hidden></section></details>
     <details class="summary-section" id="resumen-cedis"><summary>Pedido a CEDIS</summary><div class="summary-section-tools"><button type="button" data-summary-report="cedis" disabled>Compartir por WhatsApp</button></div><section id="rastro-overview" aria-label="Histórico de Pedido a CEDIS" hidden></section></details>
   </details>

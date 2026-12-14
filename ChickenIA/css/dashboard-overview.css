@@ -79,3 +79,14 @@
   .overview-cards, #overview-inventory-detail { grid-template-columns: minmax(0, 1fr); }
   .dashboard-feed .overview-card > summary { min-height: 0; }
 }
+
+#overview-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(3px,1vw,10px); }
+#overview-week button {
+  background: transparent; color: inherit; border: 1px solid var(--border-soft);
+  border-radius: 10px; padding: 7px 0; font: inherit; font-size: .8rem; cursor: pointer;
+}
+#overview-week strong { display: block; font-size: 1rem; }
+#overview-week button[aria-current] { background: #17213e; color: white; outline: 1px solid currentColor; }
+#daily-captures article { padding-block: 10px; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+#daily-captures p { margin: 5px 0; }
+#overview-inventory-detail > p { grid-column: 1 / -1; margin: 0; }

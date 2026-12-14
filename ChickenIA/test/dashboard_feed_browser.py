@@ -17,11 +17,20 @@ try:
   catalog=[{'id':'rostizado','name':'Rostizado','label':'Rostizado','unit':'pollos'}]
   page.route('**/api/inventory?action=physical-inventory*',lambda r:r.fulfill(json={'catalog':catalog,'balance':{'lines':[{'id':'rostizado','qty':246}]}}))
   page.route('**/api/inventory?action=cedis-*',lambda r:r.fulfill(json={'day':'2026-09-26','catalog':catalog,'orders':[{'date':'2026-09-26','receivedAtCapture':True,'actual':{'rostizado':100}}]}))
+  page.route('**/api/inventory?action=paper-get&source=sheets*',lambda r:r.fulfill(json={
+   'revision':1,'catalog':[{'id':'1','name':'Costilla','unit':'kg','area':'Hornos'}],
+   'lines':[{'id':'1','previous':7,'initial':2.5,'additional':1,'closing':0}]
+  }))
   page.goto(base+'/dashboard.html?date=2026-09-26')
+  expect(page.locator('#overview-week button')).to_have_count(7)
+  expect(page.locator('#overview-production')).to_contain_text('3.5 kg')
+  expect(page.locator('#daily-captures')).to_contain_text('Cierre: 0 kg')
+  expect(page.locator('#overview-inventory')).to_contain_text('Recibido en Sucursal: 100 pollos')
   expect(page.locator('#overview-inventory')).to_contain_text('CEDIS: 246 pollos')
   page.locator('#overview-share').click()
   preview=page.locator('.summary-share-dialog')
   expect(preview.locator('pre')).to_contain_text('246 pollos')
+  expect(preview.locator('pre')).to_contain_text('Costilla · Producción registrada: 3.5 kg')
   expect(preview.locator('a').first).to_have_attribute('href',re.compile(r'^https://wa\.me/\?text='))
   preview.locator('[data-close]').click()
 

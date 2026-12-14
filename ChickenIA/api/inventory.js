@@ -63,7 +63,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const inventory = require('../lib/physical-inventory-sheets');
         const currentDay = today(new Date());
         const day = body ? currentDay : req.query.date ?? currentDay;
-        if (!inventory.previousDays(currentDay).includes(day)) throw new InventoryError('Fecha fuera del historial de inventario.',422);
+        if (!inventory.previousDays(currentDay, 7).includes(day)) throw new InventoryError('Fecha fuera del historial de inventario.',422);
         const { balanceCount, balanceEntries, ...result } = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, day, user, body);
         result.balance = null;
         if (balanceCount) {

@@ -37,7 +37,7 @@
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-summary-report]');if(!button)return;
   const type=button.dataset.summaryReport,entry=records.get(type);if(!entry||entry.date!==date())return;
-  showPreview('Compartir '+names[type],{date:entry.date,text:ChickenSummaryReports.build(type,entry.data,entry.date,button.dataset.reportItem)},button);
+  showPreview('Compartir '+names[type],{date:entry.date,text:(['proteins','cedis'].includes(type)?'Archivo del sistema anterior · Solo consulta\n':'')+ChickenSummaryReports.build(type,entry.data,entry.date,button.dataset.reportItem)},button);
  });
  dialog.addEventListener('click',async e=>{
   if(e.target.closest('[data-close]')){close();return;}

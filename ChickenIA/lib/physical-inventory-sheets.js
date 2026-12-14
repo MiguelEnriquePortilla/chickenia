@@ -22,9 +22,9 @@ const entrySchema = z.object({
   note: z.string().trim().min(1).max(1000),
 }).strict();
 
-function previousDays(day) {
+function previousDays(day, length = 6) {
   const date = new Date(day + 'T12:00:00Z');
-  return Array.from({ length: 6 }, (_, index) => {
+  return Array.from({ length }, (_, index) => {
     const value = new Date(date);
     value.setUTCDate(value.getUTCDate() - index);
     return value.toISOString().slice(0, 10);
