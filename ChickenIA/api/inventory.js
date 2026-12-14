@@ -34,6 +34,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         return res.status(200).json({user:result.user});
       }
       const user = auth.authenticate(req);
+      if(req.method==='GET'&&action==='intelligence')return require('../lib/intelligence').report(req,res);
       if(req.method==='GET'&&action==='session')return res.status(200).json({user});
       if (action === 'supplier-orders' || action === 'supplier-purchase-excel') {
         if (req.method === 'POST' && user.role !== 'manager') throw new InventoryError('Sin permiso de captura.',403);

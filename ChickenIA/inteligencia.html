@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inicio · Fudi Intelligence</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f3;color:#102f40;font:15px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1160px;width:93%;margin:auto}
+header,.line,nav,a,button,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:82px}.brand{font-size:23px;letter-spacing:-1px}.brand svg{width:36px}nav{gap:26px}nav strong{color:#007760;border-bottom:3px solid;padding:10px 0}
+a{font-weight:600;text-decoration:none;color:inherit}a:hover{text-decoration:underline}button{border:none;cursor:pointer;font:inherit;background:none;color:inherit;font-weight:600;padding:9px 15px;border-radius:9px}button:hover{box-shadow:0 0 0 1px #65bbaa}
+main{border-radius:24px;overflow:hidden;background:white;box-shadow:0 15px 45px #103b460b}
+.hero{background:radial-gradient(ellipse at 80% 95%,#125b61,transparent 68%),linear-gradient(115deg,#102641,#073737);color:white;padding:30px 38px}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px;font-weight:600}h2{font-size:23px;letter-spacing:-.7px}
+.tabs{display:flex;background:#041e2f9c;padding:4px;border-radius:12px;font-size:14px}button[aria-pressed=true]{background:#acfae0;color:#0a373a}
+.grid{display:grid;grid-template-columns:37% 63%;align-items:center;margin:26px 0}
+.big{font-size:clamp(54px,6vw,78px);letter-spacing:-.055em;font-weight:600;line-height:1.18}
+#delta{color:#a0f5d8;font-weight:600;margin:8px 0 4px;font-size:18px}
+small,.muted{font-size:14px;color:#526978;line-height:1.5}.hero small,.hero .muted{color:#bdd6e1}
+#chart{min-width:0;position:relative}#chart svg{display:block;width:100%}
+#point{height:24px;text-align:right;color:#bdf3eb;font-size:14px}
+.summary{border-top:1px solid #ffffff35;display:grid;grid-template-columns:1fr 1fr 1.3fr;padding-top:19px}
+.summary b{display:block;font-size:24px;margin-top:2px}.summary div+div{border-left:1px solid #ffffff35;padding-left:30px}
+.lower{display:grid;grid-template-columns:44% 56%;padding:32px 38px;gap:0}
+article:first-child{padding-right:36px}article+article{border-left:1px solid #dae5e7;padding-left:36px}
+article p{margin:8px 0 16px}.lab,#reset{color:#007762;width:fit-content}#reset{font-size:14px;padding:5px}
+#mae{font-size:36px;letter-spacing:-1px;font-weight:600;margin-top:14px}
+#dots{display:flex;align-items:end;height:54px;gap:4px;margin:14px 0 6px}
+#dots i{background:#18877f;flex:1;border-radius:3px 3px 0 0;min-height:1px}#dots i.high{background:#9966b6}
+label{display:grid;grid-template-columns:125px 1fr 78px;align-items:center;gap:10px;margin:15px 0}
+input{width:100%;accent-color:#087b70;cursor:pointer;min-width:0}output{text-align:right;font-weight:650}
+.result{padding:14px 17px;background:#e9f6f3;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:#09584e}.result b{display:block;font-size:28px;letter-spacing:-1px}
+footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
+@media(max-width:850px){.lower{grid-template-columns:1fr;gap:26px}article+article{border:0;border-top:1px solid #dae5e7;padding:22px 0 0}article:first-child{padding:0}.hero,.lower{padding:22px}.summary div+div{padding-left:12px}header>span{display:none}}
+@media(max-width:700px){.grid{display:block;margin:18px 0 4px}.hero>.line{align-items:start;flex-direction:column}h1{font-size:23px}.brand{font-size:18px;gap:4px}.brand svg{width:26px}nav{gap:9px;flex-wrap:wrap;justify-content:flex-end}nav{font-size:13px}header{min-height:72px;height:auto;flex-wrap:wrap;padding:10px 0}.hero,.lower{padding:19px 15px}.tabs,.tabs button{width:100%;justify-content:center}#chart{margin-top:14px}.summary b{font-size:17px}.summary small{font-size:12px}.summary{grid-template-columns:1fr 1fr 1fr}.summary div+div{padding-left:7px}.result{flex-wrap:wrap}label{grid-template-columns:110px 1fr 62px;font-size:14px;gap:4px}#point{font-size:12px}h2{font-size:20px}.muted,small{font-size:13px}}
+.summary .method{align-self:center;line-height:1.45;text-wrap:balance}
+@media(max-width:700px){
+ .summary{grid-template-columns:1fr 1fr}
+ .summary .method{grid-column:1/-1;border:0;padding:12px 0 0;font-size:14px;color:#bdd6e1}
+}
+.ask{padding:27px 38px 30px;border-bottom:1px solid #dae5e7}
+#questions{position:relative;margin-top:17px;min-height:290px}
+.query{width:49%;border-bottom:1px solid #dfebeb}
+.query button{width:100%;text-align:left;padding:12px 13px;line-height:1.4;justify-content:space-between}
+.query button:after{content:'›';font-size:21px;line-height:1}
+.query button[aria-expanded=true]{color:#006750;background:#dff5ed}
+.answer{position:absolute;inset:0 0 0 52%;background:linear-gradient(130deg,#edfaf6,#edf4fa);border-radius:16px;padding:24px;overflow:auto}
+.answer h3{font-size:24px;letter-spacing:-.6px;line-height:1.22;margin:0 0 12px;color:#08584f}
+.answer p{line-height:1.5}
+.answer .source{border-top:1px solid #c6dfdd;padding-top:13px;margin-top:17px;font-size:14px;color:#425d68}
+.source strong{display:block;margin-bottom:3px}
+@media(max-width:850px){
+ .ask{padding:22px 15px}
+ .query{width:100%}
+ .answer{position:static;padding:16px;margin:4px 0 10px}
+ .answer h3{font-size:20px}
+ .query button[aria-expanded=true]:after{content:'−'}
+ .query button[aria-expanded=false]:after{content:'+'}
+}
+</style>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="/laboratorio.html">Laboratorio ↗</a></nav></header>
+<p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
+<section class="hero">
+<div class="line"><h1>Lunes 14 de diciembre de 2026</h1><div class="tabs"><button id="sales">Ventas</button><button id="tickets">Tickets</button></div></div>
+<div class="grid">
+<div aria-live="polite"><span id="caption"></span><div class="big" id="value"></div><div id="delta"></div><small id="baseline"></small></div>
+<div><div id="chart"></div><div id="point"></div></div>
+</div>
+<div class="summary">
+<div><small id="second"></small><b id="secondary"></b></div>
+<div><small>Ticket medio</small><b id="avg"></b></div>
+<div class="method">Combinamos 9 pronósticos y damos más peso a los más precisos.</div>
+</div>
+</section>
+<section class="ask" aria-labelledby="askTitle">
+<h2 id="askTitle">¿Qué quieres saber de este lunes?</h2>
+<div id="questions"></div>
+</section>
+<section class="lower">
+<article>
+<h2>¿Cuánto falló los lunes?</h2>
+<div id="mae"></div><small id="sample"></small>
+<div id="dots"></div>
+<p class="muted" id="history"></p>
+<a class="lab" href="/laboratorio.html">Comparar los 10 modelos →</a>
+</article>
+<article>
+<div class="line"><h2>Simula tu venta</h2><button id="reset">Restablecer</button></div>
+<p class="muted">Prueba otro volumen de tickets o consumo promedio. El pronóstico de arriba se conserva.</p>
+<label>Tickets<input type="range" id="volume" min="50" max="400"><output id="n"></output></label>
+<label>Ticket medio<input type="range" id="spend" min="80" max="280" step=".01"><output id="unit"></output></label>
+<div class="result" aria-live="polite"><div>Venta simulada<b id="total"></b></div><span id="diff"></span></div>
+</article>
+</section>
+</main>
+<footer>Chicken Chicanito · Informe privado · MXN · Ventas hasta el 12 dic · Errores históricos hasta el 30 nov de 2026</footer>
+<script>
+async function openReport(){
+ const status=document.getElementById('loading')
+ try{
+ const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
+ if(response.status===401){location.replace('/inventario.html?next='+encodeURIComponent(location.pathname));return}
+ if(!response.ok)throw Error()
+ const report=await response.json()
+ status.hidden=true
+ document.querySelector('main').hidden=false
+ window.addEventListener('pagehide',()=>document.querySelector('main').hidden=true)
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+
+const {series,estimate,count,errors,questions}=report
+function selectQuestion(index){
+ document.querySelectorAll('.query').forEach((row,i)=>{
+  row.querySelector('button').setAttribute('aria-expanded',i===index)
+  row.querySelector('.answer').hidden=i!==index
+ })
+}
+questions.forEach(([question,headline,body,source],i)=>{
+ const row=document.createElement('div')
+ row.className='query'
+ row.innerHTML='<button type="button"></button><div class="answer" role="region"><h3></h3><p></p><p class="source"><strong>¿De dónde sale?</strong></p></div>'
+ const trigger=row.querySelector('button'),answer=row.querySelector('.answer')
+ trigger.id='question'+i
+ answer.id='answer'+i
+ trigger.setAttribute('aria-controls',answer.id)
+ answer.setAttribute('aria-labelledby',trigger.id)
+ trigger.textContent=question
+ answer.querySelector('h3').textContent=headline
+ answer.querySelector('p').textContent=body
+ answer.querySelector('.source').append(source)
+ trigger.onclick=()=>{
+  const mobile=matchMedia('(max-width:850px)').matches
+  selectQuestion(mobile&&!answer.hidden?-1:i)
+  if(mobile&&!answer.hidden)row.scrollIntoView({block:'nearest'})
+ }
+ document.getElementById('questions').append(row)
+})
+selectQuestion(0)
+matchMedia('(max-width:850px)').addEventListener('change',e=>{
+ if(!e.matches&&!document.querySelector('.answer:not([hidden])'))selectQuestion(0)
+})
+const $=id=>document.getElementById(id),mx=(v,d=0)=>'$'+v.toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d})
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length, avg=estimate[1]/estimate[0]
+let j=1
+const fmt=v=>j?mx(v):v.toLocaleString('es-MX')
+function draw(){
+ const values=series.map(r=>r[j+1]).concat(estimate[j]),names=series.map(r=>r[0].slice(-2)+' '+['oct','nov','dic'][+r[0].slice(5,7)-10]).concat('14 dic')
+ const W=$('chart').clientWidth,H=W<430?170:215,step=j?5000:25
+ const lo=Math.floor(Math.min(...values)/step)*step-step,hi=Math.ceil(Math.max(...values)/step)*step
+ const x=i=>42+(W-73)*i/8,y=v=>H-32-(v-lo)/(hi-lo)*(H-56)
+ const pts=values.map((v,i)=>x(i)+','+y(v))
+ let s='<defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#60ecd3" stop-opacity=".33"/><stop offset="1" stop-color="#60ecd3" stop-opacity="0"/></linearGradient></defs>'
+ for(let v=lo;v<=hi;v+=step){
+ s+=`<path d="M40 ${y(v)} H${W-16}" stroke="#ffffff21"/><text x="33" y="${y(v)+4}" text-anchor="end">${j?'$'+v/1000+'k':v}</text>`
+ }
+ s+=`<polygon points="${x(0)},${H-32} ${pts.slice(0,8).join(' ')} ${x(7)},${H-32}" fill="url(#wash)"/><polyline points="${pts.slice(0,8).join(' ')}" fill="none" stroke="#81edd2" stroke-width="3" stroke-linejoin="round"/><polyline points="${pts.slice(7).join(' ')}" stroke-dasharray="5 4" stroke="#ffd797" stroke-width="3" fill="none"/>`
+ values.forEach((v,i)=>{
+ const color=i===8?'#ffd797':'#82f1d7'
+ s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===8?11:5}" fill="${color}" opacity="${i===8?.24:1}"/><circle cx="${x(i)}" cy="${y(v)}" r="${i===8?6:3}" fill="${i===8?color:'#10394a'}"/>`
+ if(W>490||i%2===0)s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="${i===8?color:'#c1dfeb'}">${names[i]}</text>`
+ })
+ $('chart').innerHTML=`<svg height="${H}" font-size="11" fill="#c1dfeb" role="img" aria-label="Ocho lunes reales y el pronóstico">${s}</svg>`
+ const show=i=>$('point').textContent=names[i]+' · '+(i===8?'Pronóstico':'Real')+'  '+fmt(values[i])
+ $('chart').onpointermove=$('chart').onpointerdown=e=>show(Math.max(0,Math.min(8,Math.round((e.clientX-$('chart').getBoundingClientRect().left-42)*8/(W-73)))))
+ $('chart').onpointerleave=()=>show(8)
+ show(8)
+}
+function render(){
+ $('sales').setAttribute('aria-pressed',!!j)
+ $('tickets').setAttribute('aria-pressed',!j)
+ const base=mean(series.slice(-4).map(r=>r[j+1])),pct=100*(estimate[j]/base-1)
+ $('caption').textContent=j?'Ventas previstas en MXN':'Tickets previstos'
+ $('value').textContent=fmt(estimate[j])
+ $('delta').textContent=(pct>=0?'+':'')+pct.toFixed(1)+'% frente a los 4 lunes previos'
+ $('baseline').textContent='Promedio del periodo · '+fmt(base)
+ $('second').textContent=j?'Tickets previstos':'Ventas previstas'
+ $('secondary').textContent=j?estimate[0]:mx(estimate[1])
+ $('avg').textContent=mx(avg,2)
+ const e=errors[j],max=Math.max(...e)
+ $('mae').textContent=j?mx(mean(e)):mean(e).toFixed(1)+' tickets'
+ $('sample').textContent='Error absoluto promedio en '+count+' lunes de junio a noviembre'
+ $('dots').innerHTML=e.map(v=>'<i class="'+(v===max?'high':'')+'" style="height:'+100*v/max+'%" title="'+fmt(v)+'"></i>').join('')
+ $('history').textContent='Cada barra representa un lunes. El mayor error fue de '+fmt(max)+(j?' MXN.':' tickets.')
+ draw()
+}
+const volume=$('volume'),spend=$('spend')
+function simulate(){
+ const unit=+spend.value
+ const original=+volume.value===estimate[0] && unit===Number(avg.toFixed(2))
+ const total=original?Math.round(estimate[1]):Math.round(+volume.value*Math.round(unit*100)/100)
+ const diff=total-Math.round(estimate[1])
+ $('n').textContent=volume.value
+ $('unit').textContent=mx(unit,2)
+ $('total').textContent=mx(total)
+ $('diff').textContent=diff?(diff>0?'+':'−')+mx(Math.abs(diff))+' vs. pronóstico':'Igual al pronóstico'
+}
+function reset(){volume.value=estimate[0];spend.value=avg.toFixed(2);simulate()}
+$('reset').onclick=reset
+volume.oninput=spend.oninput=simulate
+$('sales').onclick=()=>{j=1;render()}
+$('tickets').onclick=()=>{j=0;render()}
+window.onresize=draw
+render();reset()
+ }catch{
+ document.querySelector('main').hidden=true
+ status.hidden=false
+ status.textContent='No se pudo abrir el informe. Vuelve a intentarlo.'
+ }
+}
+openReport()
+</script></html>

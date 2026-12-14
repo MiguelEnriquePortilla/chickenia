@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fudi Intelligence · Chicken Chicanito</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f3;color:#112f3a;font:15px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,main{margin:auto;width:min(1120px,93%)}header,.row,nav,.brand,.key{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:80px}.brand{font-size:23px;letter-spacing:-1px}.brand b{font-weight:750}.brand svg{width:38px}
+header small,footer{color:#536d76}header>div:last-child{text-align:right}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px);font-weight:620;letter-spacing:-1px}h2{font-size:24px;letter-spacing:-.8px}
+main{background:white;border-radius:24px;overflow:hidden;box-shadow:0 10px 35px #0a37400c}
+section{padding:29px 36px}
+.hero{background:radial-gradient(ellipse at 35% 85%,#125365,transparent 60%),linear-gradient(118deg,#102a44,#073739);color:white}
+nav{padding:4px;background:#00182680;border-radius:12px;gap:2px}
+button,select{font:inherit;font-size:14px;cursor:pointer;border:0;padding:9px 16px;border-radius:9px;color:inherit;background:none}
+button[aria-pressed=true]{background:#adf3d7;color:#073339;font-weight:650}
+button:hover{box-shadow:inset 0 0 0 1px #adf3d7}
+.flow{display:grid;grid-template-columns:31% 30% 39%;align-items:center;margin:19px 0}
+.big{font-size:clamp(48px,5.8vw,72px);font-weight:600;letter-spacing:-3px;line-height:1.2;margin:3px 0 12px}
+.muted,.foot{color:#bfdae1;font-size:13px}.sub{font-size:20px;color:#adf3d7;font-weight:600}
+#fan{width:100%;height:252px;overflow:visible}
+.vote{display:grid;grid-template-columns:1fr 22% 29%;align-items:center;height:28px;font-size:14px}
+.vote span:not(:first-child),.vote b{text-align:right}.vote b{font-weight:600}.vote i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px}
+.foot{border-top:1px solid #ffffff29;padding-top:16px;line-height:1.5}
+select{border:1px solid #cfdcdd;padding:8px 10px;background:white} .controls{display:flex;gap:8px}
+#stats{font-size:14px;color:#48616d;margin:10px 0 16px}
+.key{justify-content:flex-start;font-size:13px;flex-wrap:wrap}.key span:before{content:'';display:inline-block;width:19px;height:3px;background:#078674;vertical-align:middle;margin-right:7px}.key span+span:before{background:#9356c5}
+#plot{position:relative;touch-action:pan-y;cursor:crosshair;margin:12px 0 4px}#plot svg{display:block}
+#tip{position:absolute;background:#102a44;color:white;border-radius:10px;padding:10px 14px;line-height:1.6;font-size:13px;pointer-events:none;top:0}
+details{border-top:1px solid #dfebea;margin-top:18px;padding-top:16px;font-size:14px;color:#47616d;line-height:1.6}summary{cursor:pointer;color:#125e63;font-weight:600}details p{margin-top:8px;max-width:80ch}
+footer{text-align:center;padding:20px;font-size:13px}
+@media(max-width:850px){.flow{grid-template-columns:38% 12% 50%}section{padding:24px}.vote{font-size:13px}}
+@media(max-width:700px){.row{align-items:flex-start;flex-direction:column}.flow{display:block}#fan{display:none}.vote{height:29px}.brand{font-size:18px;gap:6px}.brand svg{width:28px}header{font-size:12px;height:68px}header small{display:none}section{padding:20px 16px}nav,nav button{width:100%}.big{font-size:54px}.sub{margin-bottom:19px}.controls{width:100%}select{max-width:55%;font-size:13px;flex:1;padding:8px 4px}h2{font-size:21px}.foot{font-size:12px}.vote i{margin-right:5px}#stats{line-height:1.6}}
+</style>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><div><strong>Chicken Chicanito</strong><br><small>Laboratorio de pronósticos</small></div></header>
+<div style="width:min(1120px,93%);margin:0 auto 14px"><a style="color:#00705d;font-weight:600" href="/inteligencia.html">← Volver al inicio</a></div>
+<p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
+<section class="hero">
+<div class="row"><h1>Lunes 14 de diciembre de 2026</h1><nav aria-label="Indicador"><button id="sales">Ventas</button><button id="tickets">Tickets</button></nav></div>
+<div class="flow">
+<div aria-live="polite"><p id="label"></p><div class="big" id="number"></div><p class="sub" id="other"></p><p class="muted">FI-010 &nbsp;·&nbsp; Ensamble de 9 modelos</p></div>
+<svg id="fan" viewBox="0 0 300 252" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div><div class="vote muted"><span>Modelo</span><span>Peso</span><span>Pronóstico</span></div><div id="votes"></div><div style="height:28px" class="muted" id="note"></div></div>
+</div>
+<p class="foot">Datos de ventas hasta el 12 de diciembre. Los pesos se calculan con errores hasta el 30 de noviembre y cambian según el indicador.</p>
+</section>
+<section>
+<div class="row"><h2>Pronóstico frente a resultado real</h2><div class="controls"><select id="model" aria-label="Modelo"></select><select id="month" aria-label="Periodo"><option value="">Junio – noviembre</option></select></div></div>
+<p id="stats"></p>
+<div class="key"><span>Real</span><span id="legend"></span></div>
+<div id="plot" tabindex="0" role="group" aria-label="Serie diaria. Usa las flechas para consultar cada fecha."></div>
+<details><summary>Cómo interpretar la prueba y los pesos</summary><p>El error porcentual (WAPE) divide la suma de los errores absolutos entre el total real. Un valor menor indica menos error. El error diario es el promedio de las diferencias absolutas.</p><p>FI-010 empieza con pesos iguales. Cada día usa los resultados disponibles hasta dos días antes. Da más importancia a los errores recientes, al mismo día de la semana y a las quincenas cuando corresponden. Cada modelo conserva parte del voto.</p><p>Esta prueba reutiliza 183 días de 2026 ya estudiados. Falta comprobar el desempeño con fechas nuevas. Los tickets incluyen registros de importe cero.</p></details>
+</section></main>
+<footer>Fudi Intelligence &nbsp;·&nbsp; Informe privado &nbsp;·&nbsp; Importes en MXN</footer>
+<script>
+async function openReport(){
+ const status=document.getElementById('loading')
+ try{
+ const response=await fetch('/api/inventory?action=intelligence&view=lab',{cache:'no-store'})
+ if(response.status===401){location.replace('/inventario.html?next='+encodeURIComponent(location.pathname));return}
+ if(!response.ok)throw Error()
+ const report=await response.json()
+ status.hidden=true
+ document.querySelector('main').hidden=false
+ window.addEventListener('pagehide',()=>document.querySelector('main').hidden=true)
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+
+const {days,f}=report, $=id=>document.getElementById(id)
+const names=['Media de 4 semanas','Ridge','Mediana de 8 sem.','Mezcla fija','Random Forest','XGBoost','SARIMA','Prophet','LightGBM','Ensamble']
+const ids=Object.keys(f.components).concat('FI-010'),money=n=>'$'+n.toLocaleString('es-MX',{maximumFractionDigits:0})
+let j=1
+const fmt=n=>j?money(n):n.toLocaleString('es-MX'), pct=n=>(n*100).toFixed(2)+'%'
+const model=$('model'),month=$('month'),plot=$('plot')
+ids.forEach((m,i)=>model.add(new Option(names[i]+' · '+m,m)))
+model.value='FI-010'
+;['Junio','Julio','Agosto','Septiembre','Octubre','Noviembre'].forEach((m,i)=>month.add(new Option(m+' 2026',String(i+6).padStart(2,'0'))))
+month.value='11'
+function render(){
+ const k=j?'cents':'tickets', w=f.weights[k]
+ $('sales').setAttribute('aria-pressed',!!j)
+ $('tickets').setAttribute('aria-pressed',!j)
+ $('label').textContent=j?'Ventas previstas en MXN':'Tickets previstos'
+ $('number').textContent=fmt(f[k]/(j?100:1))
+ $('other').textContent=j?f.tickets+' tickets':money(f.cents/100)+' MXN'
+ let fan='',votes=''
+ const colors=['#a5f9d4','#6ce9cf','#56d9d8','#62c8ed','#89bffc','#adadff','#bda2e9','#e2a4cc','#ffbc9e']
+ w.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).forEach(({v,i},r)=>{
+ const color=colors[r],y=14+r*28
+ fan+=`<path d="M 10 ${110+r*4} C 116 ${110+r*4} 135 ${y} 286 ${y}" fill="none" stroke="${color}" stroke-width="${v*66}" opacity=".82" stroke-linecap="round"/>`
+ votes+=`<div class="vote"><span><i style="background:${color}"></i>${names[i]}</span><b style="color:${color}">${(v*100).toFixed(1)}%</b><span>${fmt(f.components[ids[i]][j]/(j?100:1))}</span></div>`
+ })
+ $('fan').innerHTML=fan
+ $('votes').innerHTML=votes
+ chart()
+}
+function chart(){
+ const dates=Object.keys(days).filter(d=>!month.value||d.slice(5,7)===month.value)
+ const series=m=>dates.map(d=>days[d][m][j]),real=series('real'),pred=series(model.value)
+ const sum=a=>a.reduce((s,v)=>s+v,0),error=a=>sum(a.map((v,i)=>Math.abs(v-real[i])))
+ const best=ids.slice().sort((a,b)=>error(series(a))-error(series(b)))[0]
+ const name=m=>names[ids.indexOf(m)]
+ $('legend').textContent=name(model.value)
+ $('stats').textContent=dates.length+' días   ·   Error (WAPE) '+pct(error(pred)/sum(real))+'   ·   Error diario '+(j?money(error(pred)/dates.length):(error(pred)/dates.length).toFixed(1)+' tickets')+'   ·   Menor WAPE de los diez: '+name(best)+' ('+pct(error(series(best))/sum(real))+')'
+ const W=plot.clientWidth,H=205,left=44,right=W-14,N=dates.length
+ const step=Math.ceil(Math.max(...real,...pred)/4/(j?5000:25))*(j?5000:25)
+ const x=i=>left+i*(right-left)/(N-1),y=v=>H-25-v/step*40
+ let svg=''
+ for(let i=0;i<=4;i++)svg+=`<path d="M${left} ${y(i*step)} H${right}" stroke="#e0eaed"/><text x="36" y="${y(i*step)+4}" text-anchor="end">${j?'$'+i*step/1000+'k':i*step}</text>`
+ dates.forEach((d,i)=>{
+ if(month.value?i% (W<480?7:3)===0:d.endsWith('01'))svg+=`<text x="${x(i)}" y="201" text-anchor="middle">${month.value?d.slice(-2):month.options[+d.slice(5,7)-5].text.slice(0,3)}</text>`
+ })
+ ;[real,pred].forEach((a,r)=>{
+ const points=a.map((v,i)=>x(i)+','+y(v)).join(' ')
+ if(!r)svg+=`<polygon points="${left},180 ${points} ${right},180" fill="url(#shade)"/>`
+ svg+=`<polyline points="${points}" fill="none" stroke="${r?'#9356c5':'#078674'}" stroke-width="${N>31?1.6:2.6}" stroke-linejoin="round" stroke-dasharray="${r?'6 4':'none'}"/>`
+ })
+ plot.innerHTML=`<svg width="100%" height="205" font-size="12" fill="#59717a"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#46c4b1" stop-opacity=".23"/><stop offset="1" stop-color="#46c4b1" stop-opacity=".02"/></linearGradient></defs>${svg}<g id="cursor"></g></svg><div hidden id="tip"></div>`
+ let current=0
+ function show(i){
+ current=Math.min(N-1,Math.max(0,i))
+ const a=x(current),t=$('tip')
+ $('cursor').innerHTML=`<path d="M${a} 10V180" stroke="#59717a"/><circle cx="${a}" cy="${y(real[current])}" r="4" fill="#078674"/><circle cx="${a}" cy="${y(pred[current])}" r="4" fill="#9356c5"/>`
+ t.hidden=false
+ t.innerHTML=`<b>${dates[current].split('-').reverse().join('/')}</b><br>Real · ${fmt(real[current])}<br>Previsto · ${fmt(pred[current])}<br>Error absoluto · ${fmt(Math.abs(real[current]-pred[current]))}`
+ t.style.left=Math.max(0,a+t.offsetWidth+12>W?a-t.offsetWidth-10:a+10)+'px'
+ }
+ plot.onpointermove=plot.onpointerdown=e=>show(Math.round((e.clientX-plot.getBoundingClientRect().left-left)*(N-1)/(right-left)))
+ plot.onpointerleave=plot.onblur=()=>{$('tip').hidden=true;$('cursor').innerHTML=''}
+ plot.onkeydown=e=>{if(e.key==='Escape')plot.onblur()
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(current+(e.key==='ArrowLeft'?-1:1))}}
+}
+$('sales').onclick=()=>{j=1;render()}
+$('tickets').onclick=()=>{j=0;render()}
+model.onchange=month.onchange=window.onresize=chart
+render()
+ }catch{
+ document.querySelector('main').hidden=true
+ status.hidden=false
+ status.textContent='No se pudo abrir el informe. Vuelve a intentarlo.'
+ }
+}
+openReport()
+</script></html>
