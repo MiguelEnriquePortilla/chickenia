@@ -15,9 +15,9 @@
   };
   const sections = [
     ['cedis', 'proteinas', 'CEDIS · Proteínas'],
-    ['sucursal', 'proteinas', 'Recibido en Sucursal · Proteínas'],
+    ['sucursal', 'proteinas', 'Remanente en Sucursal · Proteínas'],
     ['cedis', 'vegetales', 'CEDIS · Vegetales / Secos / Limpieza'],
-    ['sucursal', 'vegetales', 'Recibido en Sucursal · Vegetales / Secos / Limpieza'],
+    ['sucursal', 'vegetales', 'Remanente en Sucursal · Vegetales / Secos / Limpieza'],
   ];
   let revision = 0;
   let report;
@@ -133,7 +133,7 @@
 
   function renderInventory(records, flags) {
     detail.replaceChildren();
-    const note = 'Sucursal muestra las entregas del día. El remanente está pendiente de confirmar.';
+    const note = 'El remanente de Sucursal corresponde a lo recibido de CEDIS en la fecha seleccionada.';
     const text = [note];
     detail.append(el('p', note));
     let available = 0;

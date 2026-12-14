@@ -34,7 +34,8 @@ try:
   page.goto(base+'/inventario.html?tab=sales');expect(page.locator('#sale-form')).to_be_visible();page.locator('#sale-form [name=item]').select_option('cruji-cocinado');page.locator('#sale-form [name=qty]').fill('0.5');page.locator('#sale-form button').click();expect(page.locator('#sale-form [name=qty]')).to_have_value('')
   assert page.request.get(api).json()['data']['balances']['sucursal:cruji-cocinado']==625
   page.screenshot(path=str(out/'sales-mobile.png'),full_page=True)
-  page.goto(base+'/supervision.html?area=freidoras&date=2026-09-22');expect(page.locator('.qty-unit')).to_have_text('pollos');page.locator('#supervisor-input').fill('Prueba');page.locator('#supervisor-input').blur()
+  # The legacy quantity form lives here since supervision.html redirects to the team checklist.
+  page.goto(base+'/supervision-anterior.html?area=freidoras&date=2026-09-22');expect(page.locator('.qty-unit')).to_have_text('pollos');page.locator('#supervisor-input').fill('Prueba');page.locator('#supervisor-input').blur()
   page.locator('.qty').fill('1.125');page.locator('.qty').blur();page.wait_for_function("document.querySelector('.activity-row').classList.contains('just-saved')");page.reload();expect(page.locator('.qty')).to_have_value('1.125')
   r=page.request.get(base+'/api/checks?location_id=1&date=2026-09-22');assert r.json()[0]['quantity']==1.125,r.text()
   stale=page.request.post(base+'/api/checks',data={'activity_id':1,'location_id':1,'check_date':'2026-09-22','quantity':1,'checked_by':'Test'});assert stale.status==409

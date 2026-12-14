@@ -25,7 +25,7 @@ const token=payload+'.'+crypto.createHmac('sha256',process.env.INVENTORY_SESSION
    INSERT INTO activities VALUES(1,1,'Pollo crujiente preparado','critica',5,true,'piezas','PRODUCCIÓN','8–16 piezas','daily','operacion',1,true,NULL,NULL);
    CREATE TABLE kitchen_plans(activity_id int,plan_date date,kg numeric);
    CREATE TABLE activity_checks(activity_id int,location_id int,check_date date,done boolean,quantity numeric,quality_score numeric,notes text,checked_by text,checked_at timestamptz,UNIQUE(activity_id,location_id,check_date));`);
-  await db.exec('ALTER TABLE activities ADD COLUMN measurement text; ALTER TABLE activity_checks ADD COLUMN closure jsonb');
+  await db.exec('ALTER TABLE activities ADD COLUMN measurement text; ALTER TABLE activity_checks ADD COLUMN closure jsonb, ADD COLUMN verified_at timestamptz');
   require('../lib/supervision/db').ensureTables=async()=>(strings,...values)=>q(strings.reduce((s,t,i)=>s+t+(i<values.length?'$'+(i+1):''),''),values);
   checks=require('../api/checks');areas=require('../api/areas');
  }
