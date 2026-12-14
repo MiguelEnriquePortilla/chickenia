@@ -18,7 +18,14 @@ test('saves and corrects protein orders and handles retries',async()=>{
  assert.equal(result.orders[0].actual['MERPOL:0'],20);
  await store.save(a,user,'2026-11-28');assert.equal(rows.length,1);
  const order=result.orders[0];
+ const {inventoryBalance, movementLog, branchHistory}=require('../lib/physical-inventory-sheets');
+ const balance=entries=>inventoryBalance('cedis',null,result.orders,order.date,[],entries).lines[0].qty;
+ const branch=()=>branchHistory(order.date,movementLog('sucursal',order.date,[{id:'MERPOL:0'}],result.orders,[],[],result.adjustments))[0].lines[0].qty;
+ assert.equal(balance([]),-20);
+ assert.equal(branch(),20);
+ assert.equal(balance([{id:'MERPOL:0',qty:30,date:order.date,at:new Date(Date.parse(order.movementAt)+1000).toISOString()}]),10);
  result=await store.save({action:'amend-quantity',requestId:'b7d707b7-1fbb-4b14-9a06-d592ab7f6f65',orderId:order.id,revision:order.revision,lines:[{id:'MERPOL:0',qty:18}],note:'Conteo corregido'},user,'2026-11-28');
+ assert.equal(balance([]),-18);assert.equal(branch(),18);
  assert.equal(result.orders[0].actual['MERPOL:0'],18);assert.equal(result.adjustments[0].before,20);
  await assert.rejects(store.save({action:'amend-quantity',requestId:'8b9ee1b1-1fbb-4b14-9a06-d592ab7f6f65',orderId:order.id,revision:1,lines:[{id:'MERPOL:0',qty:17}],note:'corregir'},user,'2026-11-28'),{status:409});
 });

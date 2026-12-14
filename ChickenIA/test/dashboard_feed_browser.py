@@ -15,7 +15,7 @@ try:
   # Evaluation shape is covered against its real handler by equipo_checklist_browser.
   page.route('**/api/summary?calibre=1*',lambda r:r.fulfill(json={'start':'2026-10-01','weekly':{'dates':['2026-10-'+str(i) for i in range(19,26)],'areas':[{'code':'cocina','name':'Cocina','days':[{'date':'2026-09-26','score':120,'done':14,'total':14}]},{'code':'rosticero','name':'Rosticero','days':[{'date':'2026-09-26','score':0,'done':0,'total':3}]},{'code':'freidoras','name':'Freidoras','days':[]}]}}))
   catalog=[{'id':'rostizado','name':'Rostizado','label':'Rostizado','unit':'pollos'}]
-  page.route('**/api/inventory?action=physical-inventory*',lambda r:r.fulfill(json={'catalog':catalog,'balance':{'lines':[{'id':'rostizado','qty':246}]}}))
+  page.route('**/api/inventory?action=physical-inventory*',lambda r:r.fulfill(json={'catalog':catalog,'balance':{'lines':[{'id':'rostizado','qty':100 if 'location=sucursal' in r.request.url else 246}]}}))
   page.route('**/api/inventory?action=cedis-*',lambda r:r.fulfill(json={'day':'2026-09-26','catalog':catalog,'orders':[{'date':'2026-09-26','receivedAtCapture':True,'actual':{'rostizado':100}}]}))
   page.route('**/api/inventory?action=paper-get&source=sheets*',lambda r:r.fulfill(json={
    'revision':1,'catalog':[{'id':'1','name':'Costilla','unit':'kg','area':'Hornos'}],
@@ -105,13 +105,46 @@ try:
    stock.goto(base+'/manejo-inventario.html?almacen=cedis&inventario='+category)
    stock.get_by_role('button',name='Agregar inventario').click()
    form=stock.locator('#inventory-entry-form')
-   form.locator('select').select_option('a')
+   form.locator('select').first.select_option('a')
    form.locator('input').fill('5')
    form.locator('textarea').fill('Prueba')
    form.locator('button').click()
    expect(stock.locator('.inventory-row strong')).to_have_text('5 '+unit)
    expect(stock.locator('body')).not_to_contain_text('conteo')
    stock.unroute('**/api/inventory?action=physical-inventory*')
+  stock.goto(base+'/manejo-inventario.html')
+  expect(stock.locator('#inventory-cards > *')).to_have_count(4)
+  requests=[]
+  def receive(route):
+   if route.request.method=='POST': requests.append(route.request.post_data_json)
+   route.fulfill(json={'day':'2026-12-14','catalog':catalog,'orders':[]})
+  stock.route('**/api/inventory?action=cedis-proteins',receive)
+  stock.goto(base+'/pedido-cedis-vegetales.html?categoria=proteinas')
+  stock.locator('#vegetable-kilos-0').fill('33')
+  expect(stock.locator('output')).to_have_text('Recibido: 33')
+  stock.locator('#vegetable-order-save').click()
+  expect(stock.locator('#vegetable-order-result')).to_be_visible()
+  assert len(requests)==1 and requests[0]['action']=='request-delivered'
+  assert requests[0]['lines']==[{'id':'rostizado','qty':33}]
+  def branch(route):
+   if route.request.method=='POST': requests.append(route.request.post_data_json)
+   route.fulfill(json={'day':'2026-12-14','catalog':catalog,'canWrite':True,'history':[],
+    'balance':{'lines':[{'id':'rostizado','qty':33}]},'movements':[
+      {'id':'rostizado','label':'De CEDIS','at':'2026-12-14T15:00:00Z','actor':'Prueba','qty':33}]})
+  stock.route('**/api/inventory?action=physical-inventory*',branch)
+  stock.goto(base+'/manejo-inventario.html?almacen=sucursal&inventario=proteinas')
+  stock.locator('.product-toggle').click()
+  stock.get_by_text('Ver movimientos',exact=True).click()
+  expect(stock.locator('.product-log')).to_contain_text('+33 pollos')
+  stock.get_by_text('Registrar movimiento',exact=True).click()
+  form=stock.locator('#inventory-entry-form')
+  form.locator('select').last.select_option('waste')
+  form.locator('input').fill('2')
+  expect(form).to_contain_text('31 pollos')
+  form.locator('textarea').fill('Prueba')
+  form.locator('button').click()
+  expect(stock.locator('#inventory-status')).to_have_text('Movimiento guardado.')
+  assert requests[-1]['kind']=='waste'
   browser.close()
  print('PASS: vertical cards, Mobile hidden, Sucursal and CEDIS retained, real balances, empty dates, week details, 320/390/1440, standalone header and dark theme. No production writes.')
 finally:

@@ -35,3 +35,26 @@ test('saves a supplier list once, reads its products and rejects items from anot
   await assert.rejects(store.handle(date, user, { ...command, requestId: randomUUID(), supplier: 'SAMS' }), { status: 400 });
   assert.equal(rows.length, 1);
 });
+
+test('supplier lists cannot receive or correct inventory via the API',async()=>{
+ const auth=require('../lib/inventory-auth');
+ const original={settings:auth.settings,authenticate:auth.authenticate};
+ auth.settings=()=>({});
+ auth.authenticate=()=>({role:'manager',name:'MIGUEL'});
+ let writes=0;
+ const handler=require('../api/inventory').createHandler(undefined,undefined,undefined,undefined,undefined,
+   ()=>({handle:async()=>{writes++;return {orders:[]};}}));
+ async function post(body){
+  let status;
+  await handler({method:'POST',headers:{host:'example.test',origin:'https://example.test','content-type':'application/json'},
+    query:{action:'supplier-orders'},body},{status(code){status=code;return this;},json(){},setHeader(){}});
+  return status;
+ }
+ try {
+  assert.equal(await post({received:true}),409);
+  assert.equal(await post({correction:{id:'old'}}),409);
+  assert.equal(writes,0);
+  assert.equal(await post({received:false}),200);
+  assert.equal(writes,1);
+ }finally{Object.assign(auth,original);}
+});

@@ -36,7 +36,6 @@
 
   function showArea() {
     for (const group of products.children) group.hidden = group.dataset.area !== area.value;
-    document.querySelector('#rosti-note').hidden = area.value !== 'Rosticero';
     form.dataset.areaTone = tones[area.value];
   }
 

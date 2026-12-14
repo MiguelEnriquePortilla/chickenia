@@ -18,11 +18,11 @@ test('name selection creates signed session without password; invalid name and f
   assert.throws(()=>auth.authenticate({headers:{cookie:'chickenia_inventory='+result.token+'x'}}));
  }finally{if(old===undefined)delete process.env.INVENTORY_SESSION_SECRET;else process.env.INVENTORY_SESSION_SECRET=old;}
 });
-test('paper products and units, rosticero limit and invalid amounts',()=>{
+test('paper products and units, unrestricted rosticero and invalid amounts',()=>{
  assert.equal(paper.catalog.length,27);assert.equal(paper.catalog.filter(p=>p.area==='Rosticero').length,1);
  assert.equal(paper.catalog.find(p=>p.name==='Costilla cocinada').area,'Hornos');
  assert.ok(paper.catalog.some(p=>p.name==='Adobo Chipotle'));assert.ok(!paper.catalog.some(p=>p.name==='Ensalada de col'));
- let rows=paper.blank();rows[0].initial=30;rows[0].additional=1;assert.throws(()=>paper.validate(rows),/30 pollos/);
+ let rows=paper.blank();rows[0].initial=30;rows[0].additional=1;assert.doesNotThrow(()=>paper.validate(rows));
  rows[0].additional=0;assert.doesNotThrow(()=>paper.validate(rows));rows[1].previous=-1;assert.throws(()=>paper.validate(rows));
 });
 test('real isolated database persists quantities and actor, rejects conflicts and preserves old production',async()=>{

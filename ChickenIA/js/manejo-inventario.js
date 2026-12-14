@@ -3,14 +3,12 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const receipt = params.get('recepcion');
-  const category = params.get('inventario');
-  const warehouse = params.get('almacen');
+  const category = params.get('inventario') || receipt;
+  const warehouse = params.get('almacen') || (receipt ? 'sucursal' : null);
   const categories = { proteinas: 'Proteínas', vegetales: 'Vegetales / Secos / Limpieza' };
   const warehouses = { cedis: 'CEDIS', sucursal: 'Sucursal' };
-  const receiptMode = Object.hasOwn(categories, receipt);
-  const countMode = Object.hasOwn(categories, category) && Object.hasOwn(warehouses, warehouse);
-  const branchOrderMode = !receiptMode && countMode && warehouse === 'sucursal';
-  if (!receiptMode && !countMode) {
+  const branch = warehouse === 'sucursal';
+  if (!Object.hasOwn(categories, category) || !Object.hasOwn(warehouses, warehouse)) {
     document.body.classList.add('inventory-cover');
     if (params.get('test') === '1') {
       const production = document.querySelector('.inventory-card-action');
@@ -19,13 +17,12 @@
     return;
   }
 
-  const { api, el, login, orderTotals } = window.ChicanitoStock;
+  const { api, el, login } = window.ChicanitoStock;
   const host = document.getElementById('inventory-content');
   const status = document.getElementById('inventory-status');
   const title = document.getElementById('inventory-title');
   const back = document.getElementById('inventory-back');
-  const labels = { proteinas: 'Recepción de CEDIS · Proteínas', vegetales: 'Recepción de CEDIS · Vegetales / Secos / Limpieza' };
-  title.textContent = receiptMode ? labels[receipt] : `${warehouses[warehouse]} · ${categories[category]}`;
+  title.textContent = `${warehouses[warehouse]} · ${categories[category]}`;
   document.title = `${title.textContent} | Chicken ChicanIA`;
   document.getElementById('inventory-cards').hidden = true;
   host.hidden = false;
@@ -35,16 +32,14 @@
   document.body.classList.add('inventory-section-page');
   const intro = el('div');
   intro.className = 'inventory-section-intro';
-  intro.dataset.areaTone = receiptMode ? 'cocina' : 'rosticero';
-  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : branchOrderMode ? 'Pedido a CEDIS' : 'Existencias y entradas');
+  intro.dataset.areaTone = 'rosticero';
+  const description = el('p', branch ? 'Inventario del día' : 'Existencias y entradas');
   description.className = 'inventory-section-direction';
   const art = document.querySelector(`#inventory-cards [data-area-tone="${intro.dataset.areaTone}"] .inventory-card-art`).cloneNode(true);
   title.before(intro);
   intro.append(title, description, art);
 
-  const endpoint = receiptMode || branchOrderMode
-    ? ((receiptMode ? receipt : category) === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables')
-    : `physical-inventory&location=${warehouse}&category=${category}`;
+  const endpoint = `physical-inventory&location=${warehouse}&category=${category}`;
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
@@ -55,32 +50,36 @@
     status.hidden = !text;
   }
 
-  function showLines(parent, lines) {
-    for (const { id, qty } of lines) {
-      const item = model.catalog.find(product => product.id === id);
-      if (!item) continue;
-      const row = el('div');
-      row.className = 'inventory-row';
-      row.append(el('span', item.name), el('strong', `${quantity.format(qty)} ${item.unit}`));
-      parent.append(row);
+  function movementHistory(item) {
+    const history = el('details');
+    history.className = 'product-log';
+    history.append(el('summary', 'Ver movimientos'));
+    const time = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City' });
+    for (const row of model.movements ?? []) {
+      if (row.id !== item.id) continue;
+      const value = row.qty == null ? '' : ' · ' + (row.qty > 0 ? '+' : '') + quantity.format(row.qty) + ' ' + item.unit;
+      const line = el('article');
+      line.append(el('strong', row.label + value), el('div', time.format(new Date(row.at)) + ' · ' + row.actor));
+      if (row.note) line.append(el('div', row.note));
+      history.append(line);
     }
+    if (history.children.length === 1) history.append(el('p', 'Sin movimientos registrados.'));
+    return history;
   }
 
   function showBalance(parent, shareable = false) {
     const panel = el('section');
     panel.className = 'inventory-record inventory-balance';
     const label = 'Saldo actual en ' + warehouses[warehouse];
-    const canAdd = !shareable && warehouse === 'cedis' && model.canWrite;
+    const canAdd = !shareable && model.canWrite;
     panel.append(el('h3', label));
-    if (!model.balance) {
-      panel.append(el('p', model.balanceUnavailable
-        ? 'No se pudo consultar el saldo actualizado.'
-        : 'Aún no hay saldos registrados.'));
+    if (model.balanceUnavailable) {
+      panel.append(el('p', 'No se pudo consultar el saldo actualizado.'));
       if (canAdd) showEntryControl(panel);
       parent.append(panel);
       return;
     }
-    const balances = new Map(model.balance.lines.map(line => [line.id, line]));
+    const balances = new Map(model.balance?.lines.map(line => [line.id, line]));
     const report = [label + ' · ' + categories[category], formatDate(model.day)];
     const chickens = model.catalog.filter(item => item.unit === 'pollos');
     if (chickens.length && chickens.every(item => balances.has(item.id))) {
@@ -89,17 +88,36 @@
       panel.append(el('p', totalText));
       report.push(totalText);
     }
+    const list = el('div');
+    panel.append(list);
+    const picker = canAdd ? showEntryControl(panel) : null;
     for (const item of model.catalog) {
       const entry = balances.get(item.id);
       const value = entry ? quantity.format(entry.qty) + ' ' + item.unit : 'Sin registro';
-      const row = el('div');
-      row.className = 'inventory-row';
+      if (branch && !entry) continue;
+      const row = el('button');
+      row.type = 'button';
+      row.className = 'inventory-row product-toggle';
+      row.setAttribute('aria-expanded', 'false');
       row.append(el('span', item.name), el('strong', value));
-      panel.append(row);
+      const tools = el('div');
+      tools.hidden = true;
+      if (picker) {
+        const move = el('button', 'Registrar movimiento');
+        move.type = 'button';
+        move.onclick = () => picker(item.id);
+        tools.append(move);
+      }
+      row.onclick = () => {
+        if (!tools.querySelector('details')) tools.append(movementHistory(item));
+        tools.hidden = !tools.hidden;
+        row.setAttribute('aria-expanded', String(!tools.hidden));
+      };
+      list.append(row, tools);
       report.push(item.name + ': ' + value);
     }
+    if (!list.children.length) list.append(el('p', 'Sin movimientos registrados hoy.'));
     if (shareable) panel.append(whatsappLink(report));
-    if (canAdd) showEntryControl(panel);
     parent.append(panel);
   }
 
@@ -126,6 +144,13 @@
       product.append(option);
     }
     productLabel.append(product);
+    const kindLabel = el('label', 'Movimiento');
+    const kind = el('select');
+    for (const [value, label] of Object.entries({
+      entry: 'Agregar inventario', exit: 'Descontar inventario', waste: 'Registrar merma',
+      increase: 'Corrección · sumar', decrease: 'Corrección · restar',
+    })) kind.add(new Option(label, value));
+    kindLabel.append(kind);
     const amountLabel = el('label', 'Cantidad');
     const amount = el('input');
     Object.assign(amount, { type: 'number', required: true, inputMode: 'decimal', min: '0.001', max: '1000000', step: '0.001' });
@@ -138,24 +163,44 @@
     const note = el('textarea');
     Object.assign(note, { rows: 2, required: true, maxLength: 1000 });
     noteLabel.append(note);
-    fields.append(productLabel, amountLabel, noteLabel, el('button', 'Guardar entrada'));
+    const preview = el('p');
+    preview.setAttribute('aria-live', 'polite');
+    const submit = el('button', 'Guardar entrada');
+    function updatePreview() {
+      const item = products.find(row => row.id === product.value);
+      const subtract = ['exit','waste','decrease'].includes(kind.value);
+      submit.textContent = kind.value === 'entry' ? 'Guardar entrada' : 'Guardar movimiento';
+      noteLabel.firstChild.textContent = kind.value === 'entry' ? 'Motivo de la entrada' : 'Motivo del movimiento';
+      amountLabel.firstChild.textContent = (['increase', 'decrease'].includes(kind.value) ? 'Diferencia' : 'Cantidad') + (item ? ' · ' + item.unit : '');
+      const current = model.balance?.lines.find(row => row.id === product.value)?.qty;
+      preview.textContent = '';
+      if (!item || !amount.value || !amount.validity.valid) return;
+      if (model.balanceUnavailable) return;
+      const next = (current ?? 0) + (subtract ? -1 : 1) * amount.valueAsNumber;
+      preview.textContent = 'Saldo después del movimiento: ' + quantity.format(next) + ' ' + item.unit;
+    }
+    fields.append(productLabel, kindLabel, amountLabel, noteLabel, preview, submit);
     form.append(fields);
-    open.onclick = () => {
+    function toggleForm(id) {
       if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
       dirty = false;
       pending = null;
       form.reset();
-      form.hidden = !form.hidden;
+      product.value = id || '';
+      product.onchange();
+      updatePreview();
+      form.hidden = !id && !form.hidden;
       open.setAttribute('aria-expanded', String(!form.hidden));
-      if (!form.hidden) product.focus();
-    };
-    form.oninput = () => { dirty = true; };
+      if (!form.hidden) (id ? kind : product).focus();
+    }
+    open.onclick = () => toggleForm();
+    form.oninput = () => { dirty = true; updatePreview(); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (busy) return;
-      const payload = { action: 'add-entry', id: product.value, qty: amount.valueAsNumber, note: note.value.trim() };
+      const payload = { action: 'add-entry', kind: kind.value, id: product.value, qty: amount.valueAsNumber, note: note.value.trim() };
       if (!payload.note) {
-        message('Escribe el motivo de la entrada.');
+        message('Escribe el motivo del movimiento.');
         note.focus();
         return;
       }
@@ -163,14 +208,14 @@
       if (pending?.signature !== signature) pending = { signature, requestId: crypto.randomUUID() };
       busy = true;
       fields.disabled = true;
-      message('Guardando entrada…');
+      message('Guardando movimiento…');
       try {
         model = await api(endpoint, { ...payload, requestId: pending.requestId });
         dirty = false;
         pending = null;
         render();
         host.querySelector('[aria-controls="inventory-entry-form"]')?.focus();
-        message('Entrada guardada.');
+        message(payload.kind === 'entry' ? 'Entrada guardada.' : 'Movimiento guardado.');
       } catch (error) {
         message(error.message);
       } finally {
@@ -179,6 +224,7 @@
       }
     };
     panel.append(open, form);
+    return toggleForm;
   }
 
   function whatsappLink(report) {
@@ -190,85 +236,9 @@
     return share;
   }
 
-  function showReceipts() {
-    const oldest = new Date(model.day + 'T12:00:00Z');
-    oldest.setUTCDate(oldest.getUTCDate() - 5);
-    const cutoff = oldest.toISOString().slice(0, 10);
-    const orders = model.orders.filter(order => order.receivedAtCapture && order.actual && order.date >= cutoff && order.date <= model.day);
-    const linesFor = day => [...orderTotals(orders, day)].map(([id, qty]) => ({ id, qty }));
-    function receiptDay(day, label, open = false) {
-      const record = el('details');
-      record.className = 'inventory-record';
-      record.open = open;
-      record.append(el('summary', label));
-      const lines = linesFor(day);
-      if (lines.length) showLines(record, lines);
-      else record.append(el('p', branchOrderMode ? 'Aún no hay pedidos a CEDIS hoy.' : 'Aún no hay recepciones hoy.'));
-      return record;
-    }
-
-    const dates = [...new Set(orders.map(order => order.date))].filter(day => day !== model.day).sort().reverse();
-    if (branchOrderMode) {
-      const today = period === 'today';
-      const heading = el('h2', today ? 'Hoy' : 'Historial');
-      heading.className = 'inventory-section-heading';
-      heading.tabIndex = -1;
-      const current = receiptDay(model.day, formatDate(model.day), true);
-      const controls = el('div');
-      controls.className = 'inventory-count-actions';
-      const switchView = el('button', today ? 'Historial' : 'Volver a Hoy');
-      switchView.type = 'button';
-      switchView.onclick = async () => {
-        if (busy) return;
-        busy = true;
-        try {
-          model = await api(endpoint);
-          period = today ? 'history' : 'today';
-          message();
-          render();
-          host.querySelector('.inventory-section-heading').focus();
-        } catch (error) {
-          message(error.message);
-        } finally {
-          busy = false;
-        }
-      };
-      const edit = el('a', 'Corregir pedido');
-      edit.className = 'inventory-back-link';
-      edit.href = '/pedido-cedis-vegetales.html' + (category === 'proteinas' ? '?categoria=proteinas' : '') + '#cedis-order-history';
-      controls.append(switchView, edit);
-      host.append(heading, current);
-      if (!today) {
-        const lines = linesFor(model.day);
-        if (lines.length) {
-          const report = ['Inventario de Sucursal · ' + categories[category], formatDate(model.day)];
-          for (const { id, qty } of lines) {
-            const item = model.catalog.find(product => product.id === id);
-            if (item) report.push(item.name + ': ' + quantity.format(qty) + ' ' + item.unit);
-          }
-          current.classList.add('inventory-balance');
-          current.append(whatsappLink(report));
-        }
-        for (const day of dates) host.append(receiptDay(day, formatDate(day)));
-        if (!dates.length) host.append(el('p', 'Aún no hay pedidos en los cinco días anteriores.'));
-      }
-      host.append(controls);
-      return;
-    }
-
-    const history = el('details');
-    history.className = 'inventory-card cedis-order-history';
-    const link = el('summary', 'Historial');
-    link.className = 'inventory-back-link';
-    history.append(link);
-    for (const day of dates) history.append(receiptDay(day, formatDate(day)));
-    if (!dates.length) history.append(el('p', 'Aún no hay recepciones de los cinco días anteriores.'));
-    host.append(receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
-  }
-
   function render() {
     host.replaceChildren();
-    if (receiptMode || branchOrderMode) return showReceipts();
+
     const today = period === 'today';
     const heading = el('h2', today ? 'Hoy' : 'Historial');
     heading.className = 'inventory-section-heading';
@@ -297,35 +267,57 @@
       host.querySelector('.inventory-section-heading').focus();
     };
     host.append(heading);
-    if (today) {
-      host.append(el('p', formatDate(model.day)));
-      showBalance(host);
-      host.append(switchView);
-      return;
-    }
-    showBalance(host, true);
-    if (warehouse === 'cedis') {
-      host.append(el('h3', 'Entradas de inventario'));
-      if (!model.entries?.length) host.append(el('p', 'Aún no hay entradas en los últimos seis días.'));
-      for (const { date, actor, at, note, id, qty } of model.entries ?? []) {
-        const panel = el('details');
-        panel.className = 'inventory-record';
-        const time = new Intl.DateTimeFormat('es-MX', { timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(new Date(at));
-        panel.append(el('summary', `${formatDate(date)} · ${time} · ${actor}`), el('p', note));
-        showLines(panel, [{ id, qty }]);
-        host.append(panel);
+    host.append(el('p', formatDate(model.day)));
+    showBalance(host, !today);
+    if (!today) {
+      if (branch) {
+        for (const day of (model.history ?? []).slice(1)) {
+          if (!day.lines.length) continue;
+          const block = el('details');
+          block.className = 'inventory-record';
+          block.append(el('summary', formatDate(day.date)));
+          for (const line of day.lines) {
+            const item = model.catalog.find(product => product.id === line.id);
+            if (item) block.append(el('p', item.name + ' · ' + quantity.format(line.qty) + ' ' + item.unit));
+          }
+          host.append(block);
+        }
       }
-      if (model.counts.length) host.append(el('h3', 'Saldos iniciales anteriores'));
-      for (const record of model.counts) {
+      host.append(el('h3', 'Movimientos'));
+      for (const item of model.catalog) {
+        if (!model.movements?.some(row => row.id === item.id)) continue;
+        const log = movementHistory(item);
+        log.querySelector('summary').textContent = item.name;
+        host.append(log);
+      }
+      for (const record of model.counts ?? []) {
         const panel = el('details');
         panel.className = 'inventory-record';
-        panel.append(el('summary', formatDate(record.date) + ' · ' + record.actor));
+        panel.append(el('summary', 'Saldo inicial · ' + formatDate(record.date) + ' · ' + record.actor));
         if (record.note) panel.append(el('p', record.note));
-        showLines(panel, record.lines);
+        for (const line of record.lines) {
+          const item = model.catalog.find(product => product.id === line.id);
+          if (item) panel.append(el('p', item.name + ' · ' + quantity.format(line.qty) + ' ' + item.unit));
+        }
         host.append(panel);
       }
     }
     host.append(switchView);
+    if (branch) {
+      const edit = el('a', 'Corregir pedido');
+      edit.className = 'inventory-back-link';
+      edit.href = '/pedido-cedis-vegetales.html' + (category === 'proteinas' ? '?categoria=proteinas' : '') + '#cedis-order-history';
+      const actions = el('div');
+      actions.className = 'inventory-count-actions';
+      actions.append(switchView, edit);
+      host.append(actions);
+      const add = host.querySelector('[aria-controls="inventory-entry-form"]');
+      if (add) {
+        const form = host.querySelector('#inventory-entry-form');
+        actions.append(add);
+        host.append(form);
+      }
+    }
   }
 
   async function load() {

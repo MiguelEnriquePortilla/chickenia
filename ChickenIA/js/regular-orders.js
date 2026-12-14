@@ -5,7 +5,6 @@
  const fromInventory=params.get('desde')==='inventario';
  const suppliersByLink=new Map([['cuautla','CENTRAL DE ABASTOS'],['sams','SAMS'],['plasticos','PLÁSTICOS'],['peregrina','PEREGRINA'],['merpol','MERPOL'],['cpik','CPIK']]);
  let supplier=fromInventory?(suppliersByLink.get(params.get('proveedor'))||'SAMS'):'SAMS',draft={},preview=false,inventory,busy=false,pending;
- const cedisSuppliers = new Set(["MERPOL", "CENTRAL DE ABASTOS", "CPIK", ...Object.keys(data.cedisPurchaseLinks)]);
  const integration=window.ChicanitoStock;
  const itemId=i=>supplier+':'+i;
  const existence=i=>inventory?.cedis?.[inventory.aliases?.[itemId(i)]||itemId(i)] ?? null;
@@ -127,7 +126,7 @@
     delete current().note;delete current().received;save();
    }
    render();
-   status(fromInventory?(body.correction?'Corrección guardada.':body.received?'Compra recibida guardada.':'Compra guardada.'):(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
+   status(fromInventory?('Lista guardada.'):(body.action==='purchase'?'Pedido guardado. Abre el pedido cuando llegue.':'Recepción guardada en Inventario CEDIS.'));
   } catch(error){status(error.message);if(error.status===409)await loadInventory().catch(()=>{});}
   finally{
    busy=false;
@@ -135,55 +134,19 @@
    renderOrders();
   }
  }
- function purchaseCorrection(order){
-  const {el}=integration;
-  const details=el('details'),form=el('form');
-  details.append(el('summary','Corregir compra recibida'),form);
-  const inputs=rows().map(([name,unit],index)=>{
-   const id=itemId(index), previous=order.lines.find(line=>line.id===id);
-   const label=el('label',`${name} · ${previous?.unit ?? unit}`),input=el('input');
-   input.type='number';
-   input.min='0';
-   input.max='1000000';
-   input.step='0.001';
-   input.value=previous?.qty??'';
-   label.append(input);
-   form.append(label);
-   return {id,input};
-  });
-  const label=el('label','Motivo de la corrección'),note=el('textarea');
-  note.required=true;
-  note.maxLength=1000;
-  label.append(note);
-  form.append(label,el('button','Guardar corrección'));
-  form.onsubmit=event=>{
-   event.preventDefault();
-   const lines=inputs.map(({id,input})=>({id,qty:Number(input.value)})).filter(line=>line.qty>0);
-   saveOrder({supplier,note:note.value,lines,correction:{id:order.id,revision:order.revision}});
-  };
-  return details;
- }
  function renderOrders(){
   if(!inventory || !supplierHost)return;
   const {el,orderPanel}=integration;
-  const button=el('button',fromInventory?'Guardar compra':'Guardar pedido');
+  const button=el('button',fromInventory?'Guardar lista':'Guardar pedido');
   button.type='button';
   button.disabled=busy||!selected().length||(fromInventory&&!inventory.canWrite);
   button.id='save-supplier-order';
-  const received = el('input');
-  received.type = 'checkbox';
-  received.checked = Boolean(current().received);
-  received.onchange = () => { current().received = received.checked; };
-  button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory && received.checked ? {received:true} : {}),...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
+  button.onclick=()=>{button.disabled=true;saveOrder({...(fromInventory?{}:{action:'purchase'}),supplier,note:current().note||'',lines:selected().map(x=>({id:itemId(x.index),qty:x.qty}))});};
   if(fromInventory){
    supplierHost.replaceChildren();
    historyHost.replaceChildren();
    if(inventory.canWrite){
-    if(cedisSuppliers.has(supplier)){
-     const label=el('label');
-     label.append(received, ' Ya recibida en CEDIS');
-     supplierHost.append(label);
-    }
+    supplierHost.append(el('small','Esta lista no modifica el inventario.'));
     supplierHost.append(button);
    }
    const orders=inventory.orders.filter(order=>order.supplier===supplier);
@@ -202,7 +165,7 @@
       const at=new Date(correction.at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'});
       panel.append(el('p',`${at} · ${correction.actor} · ${correction.note}`));
      }
-     if(inventory.canWrite)panel.append(purchaseCorrection(order));
+
     }
     const formatDate=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'long',timeZone:'UTC'});
     const savedDate=formatDate.format(new Date(order.date+'T12:00:00Z'));

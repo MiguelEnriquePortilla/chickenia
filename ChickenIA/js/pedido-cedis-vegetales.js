@@ -51,8 +51,14 @@
       type: 'number', inputMode: 'decimal', min: '0.001', max: '1000000', step: '0.001'
     });
     label.htmlFor = input.id;
-    input.setAttribute('aria-label', (proteins ? 'Cantidad de ' : 'Kilos de ') + item.name);
-    quantity.append(input, el('span', item.unit));
+    input.setAttribute('aria-label', 'Cantidad de ' + item.name + ' en ' + item.unit);
+    const received = el('output');
+    received.htmlFor.add(input.id);
+    received.setAttribute('aria-label', 'Recibido de ' + item.name);
+    input.oninput = () => {
+      received.value = input.value && input.validity.valid ? 'Recibido: ' + numberFormat.format(input.valueAsNumber) : '';
+    };
+    quantity.append(input, el('span', item.unit), received);
     row.append(label, quantity);
     products.set(item.id, { item, input });
     return row;
@@ -86,7 +92,7 @@
       products.clear();
       form.hidden = true;
       result.hidden = false;
-      status.textContent = 'Pedido guardado.';
+      status.textContent = 'Pedido recibido en Sucursal. Inventario actualizado.';
       start.focus();
     } catch (error) {
       if ([400, 409].includes(error.status)) {
@@ -165,7 +171,7 @@
 
   function renderHistory({ day, orders, catalog }) {
     const cutoff = new Date(day + 'T12:00:00Z');
-    cutoff.setUTCDate(cutoff.getUTCDate() - 5);
+    cutoff.setUTCDate(cutoff.getUTCDate() - 6);
     const oldest = cutoff.toISOString().slice(0, 10);
     const groups = new Map();
     for (const order of orders) {
@@ -206,7 +212,7 @@
       }
       days.append(record);
     }
-    if (!groups.size) days.append(el('p', 'No hay pedidos de hoy ni de los cinco días anteriores.'));
+    if (!groups.size) days.append(el('p', 'No hay pedidos de hoy ni de los seis días anteriores.'));
     history.hidden = false;
     if (location.hash === '#cedis-order-history') history.open = true;
   }

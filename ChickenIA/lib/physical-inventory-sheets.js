@@ -16,6 +16,7 @@ const commandSchema = z.object({
 }).strict();
 const entrySchema = z.object({
   action: z.literal('add-entry'),
+  kind: z.enum(['entry','exit','waste','increase','decrease']).default('entry'),
   requestId: z.uuid(),
   id: z.string(),
   qty: z.number().positive().max(1000000).multipleOf(0.001),
@@ -40,7 +41,7 @@ function inventoryBalance(location, count, orders, throughDay, purchases = [], m
   }]));
   // A product with no opening balance starts with its first recorded entry.
   function add(id, qty, at) {
-    if (!(at > cutoff) || !(qty > 0)) return;
+    if (!(at > cutoff) || !qty) return;
     const line = stock.get(id) ?? { counted: null, start: at, units: 0, moved: 0 };
     if (line.counted === null) line.start = Math.min(line.start, at);
     line.units += Math.round(qty * 1000);
@@ -58,14 +59,20 @@ function inventoryBalance(location, count, orders, throughDay, purchases = [], m
       add(id, qty, Date.parse(at));
     }
   }
-  if (!stock.size) return null;
   for (const order of orders) {
     if (!order.receivedAtCapture || (throughDay && order.date > throughDay)) continue;
     for (const [id, qty] of Object.entries(order.actual ?? {})) {
+      const at = Date.parse(order.movementAt);
+      if (!(at > cutoff)) continue;
+      // New transfers must debit CEDIS even when the first entry comes later.
+      // Older orders retain the historical opening-balance rules.
+      const transfer = !incoming && order.transferStock && qty > 0;
+      if (transfer && !stock.has(id)) stock.set(id, { counted: null, start: Infinity, units: 0, moved: 0 });
       const line = stock.get(id);
-      if (line && Date.parse(order.movementAt) > line.start) line.moved += Math.round(qty * 1000);
+      if (line && (transfer || at > line.start)) line.moved += Math.round(qty * 1000);
     }
   }
+  if (!stock.size) return null;
   return {
     countedAt: count?.countedAt ?? null,
     lines: Array.from(stock, ([id, { units, moved, counted }]) => ({
@@ -75,13 +82,59 @@ function inventoryBalance(location, count, orders, throughDay, purchases = [], m
   };
 }
 
+const movementNames = {
+  entry: 'Entrada', exit: 'Salida', waste: 'Merma',
+  increase: 'Corrección (+)', decrease: 'Corrección (−)',
+};
+
+function movementLog(location, day, catalog, orders, purchases, entries, adjustments = []) {
+  const ids = new Set(catalog.map(item => item.id));
+  const branch = location === 'sucursal';
+  const log = [];
+  function push(id, date, at, actor, label, qty, note) {
+    if (date <= day && ids.has(id)) log.push({ id, date, at, actor, label, qty, note });
+  }
+  for (const entry of entries) {
+    push(entry.id, entry.date, entry.at, entry.actor, movementNames[entry.kind ?? 'entry'], entry.qty, entry.note);
+  }
+  for (const order of orders) {
+    if (!order.receivedAtCapture) continue;
+    for (const [id, qty] of Object.entries(order.actual ?? {})) {
+      push(id, order.date, order.movementAt, order.actor, branch ? 'De CEDIS' : 'A Sucursal', branch ? qty : -qty);
+    }
+  }
+  for (const change of adjustments) {
+    push(change.product, change.date, change.at, change.actor, 'Pedido corregido', null,
+      change.before + ' → ' + change.after + ' · ' + change.note);
+  }
+  if (!branch) for (const purchase of purchases) {
+    if (!purchase.received) continue;
+    for (const line of purchase.lines) {
+      push(line.inventoryId ?? line.id, purchase.date, purchase.at, purchase.actor, 'Compra anterior · ' + purchase.supplier, line.qty);
+    }
+  }
+  return log.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+// Sucursal starts each operational day with that day's deliveries.
+function branchHistory(day, movements) {
+  return previousDays(day, 7).map(date => {
+    const totals = new Map();
+    for (const row of movements) {
+      if (row.date !== date || row.qty == null) continue;
+      totals.set(row.id, (totals.get(row.id) ?? 0) + Math.round(row.qty * 1000));
+    }
+    return { date, lines: Array.from(totals, ([id, qty]) => ({ id, qty: qty / 1000 })) };
+  });
+}
+
 function createStore(call = sheets, { test = false } = {}) {
   const sheetId = test ? 2610 : 2609;
   const tab = test ? 'Prueba inventario físico' : 'Inventario físico';
 
   async function records(location, category, day) {
     const result = await call('/values/' + encodeURIComponent(`'${tab}'!A2:G`));
-    const days = previousDays(day);
+    const days = previousDays(day, 7);
     return (result.values || [])
       .filter(([date, warehouse, group]) => (location === 'cedis' ? datePattern.test(date) && date <= day : days.includes(date)) && warehouse === locations[location] && group === categories[category])
       .map(row => JSON.parse(row[6]));
@@ -117,24 +170,25 @@ function createStore(call = sheets, { test = false } = {}) {
   }
 
   async function saveEntry(location, category, day, user, body, catalog, entries) {
-    if (location !== 'cedis') throw new InventoryError('Solo puedes agregar entradas en CEDIS.');
+
     const parsed = entrySchema.safeParse(body);
     if (!parsed.success) throw new InventoryError('Revisa el producto, la cantidad y el motivo.');
-    const { requestId, id, qty, note } = parsed.data;
+    const { requestId, id, qty: amount, note, kind } = parsed.data;
+    const qty = ['exit','waste','decrease'].includes(kind) ? -amount : amount;
     const product = catalog.find(item => item.id === id);
     if (!product) throw new InventoryError('Selecciona un producto de este almacén.');
     if (product.unit === 'pollos' && !Number.isInteger(qty)) throw new InventoryError('Escribe un número entero de pollos.');
-    const fingerprint = createHash('sha256').update(JSON.stringify({ user: user.id, id, qty, note })).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify({ user: user.id, id, qty, note, ...(kind === 'entry' ? {} : { kind }) })).digest('hex');
     function repeated(records) {
       const previous = records.find(record => record.requestId === requestId && record.action === 'add-entry');
       if (previous && previous.fingerprint !== fingerprint) throw new InventoryError('La solicitud ya corresponde a otra entrada.', 409);
       return Boolean(previous);
     }
     if (repeated(entries)) return view(location, category, day, catalog, entries);
-    const record = { action: 'add-entry', date: day, requestId, fingerprint, id, qty, note, actor: user.name, at: new Date().toISOString() };
+    const record = { action: 'add-entry', kind, date: day, requestId, fingerprint, id, qty, note, actor: user.name, at: new Date().toISOString() };
     const range = { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 };
     const name = `chickenia_entry_${sheetId}_${category}_${requestId.replaceAll('-', '_')}`;
-    const values = [day, locations[location], categories[category], 'Entrada', user.name, record.at, JSON.stringify(record)]
+    const values = [day, locations[location], categories[category], movementNames[kind], user.name, record.at, JSON.stringify(record)]
       .map(value => ({ userEnteredValue: { stringValue: value } }));
     try {
       await call(':batchUpdate', { requests: [
@@ -211,4 +265,4 @@ function createStore(call = sheets, { test = false } = {}) {
   return { handle };
 }
 
-module.exports = { createStore, inventoryBalance, previousDays };
+module.exports = { movementLog, branchHistory, createStore, inventoryBalance, previousDays };

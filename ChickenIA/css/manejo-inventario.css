@@ -66,7 +66,7 @@
   color: var(--tile-ink);
   filter: drop-shadow(3px 7px 0 var(--tile-figure)) drop-shadow(0 6px 9px rgb(20 25 45 / .18));
 }
-.inventory-cover .inventory-card:nth-child(even) svg { transform: rotate(9deg); }
+.inventory-cover .inventory-card:nth-child(odd):not(:first-child) svg { transform: rotate(9deg); }
 @media (hover: hover) {
   .inventory-cover .inventory-card > :is(summary,.inventory-card-action):hover { border-color: var(--tile-ink); }
 }
@@ -261,4 +261,37 @@
   .inventory-cover #inventory-cards:has(.inventory-card-action) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+@media (min-width: 1160px) {
+  .inventory-cover #inventory-cards > :first-child { grid-column: span 2; }
+  .inventory-cover #inventory-cards > :first-child .inventory-card-art { width: 46%; }
+}
+.vegetable-order-quantity output { min-width: 5.5rem; text-align: right; font-size: .9rem; }
+.vegetable-order-quantity output:empty { visibility: hidden; }
+@media (max-width: 600px) {
+  .vegetable-order-quantity { display: grid; grid-template-columns: auto auto; gap: 2px 6px; }
+  .vegetable-order-quantity output { grid-column: 1 / -1; font-size: .8rem; }
+  .vegetable-order-quantity output:empty { display: none; }
+}
+
+.inventory-home button.product-toggle {
+  width: 100%; border: 0; border-radius: 0; background: transparent; padding: 10px 0;
+  text-align: left; min-height: 48px;
+}
+.inventory-home button.product-toggle ~ .product-toggle { border-top: 1px solid var(--home-line); }
+.product-toggle strong { margin-left: auto; white-space: nowrap; }
+.product-toggle::after { content: '›'; opacity: .6; }
+.product-toggle[aria-expanded=true]::after { transform: rotate(90deg); }
+.product-log { padding: 10px 0; overflow-wrap: anywhere; }
+.product-log summary { cursor: pointer; padding: 6px 0; }
+.product-log article { border-top: 1px solid var(--home-line); padding: 10px 0; font-size: .9rem; }
+.inventory-count-actions { align-items: center; }
+
+.inventory-entry-form label, .inventory-entry-form select { min-width: 0; max-width: 100%; }
+.inventory-home .product-toggle > span { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .vegetable-order-quantity { position: relative; }
+  .vegetable-order-quantity output { position: absolute; right: 0; top: 100%; line-height: 1.1; white-space: nowrap; }
+  .vegetable-order-lines .inventory-row { padding-block: 10px 16px; }
 }

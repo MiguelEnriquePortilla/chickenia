@@ -67,7 +67,7 @@ test('independent CEDIS entries are audited, idempotent and isolated from counts
   const original = rows[0][6];
   await assert.rejects(store.handle(...args, { ...command, note: ' ' }), /motivo/);
   await assert.rejects(store.handle(...args, { ...command, id: 'MERPOL:0' }), /producto/);
-  await assert.rejects(store.handle('sucursal', 'vegetales', day, user, command), /CEDIS/);
+  assert.equal((await store.handle('sucursal', 'vegetales', day, user)).entries.length, 0);
   const [result] = await Promise.all([store.handle(...args, command), store.handle(...args, command)]);
   assert.equal(rows.length, 2);
   assert.equal(rows[0][6], original);
@@ -230,4 +230,31 @@ test('CEDIS accepts whole chickens without a prior balance and keeps the note', 
   const result = await add(5);
   assert.equal(result.entries[0].note, 'Entrega');
   assert.deepEqual(result.counts, []);
+});
+
+test('manual movements stay separate and branch balance includes only the selected day', async () => {
+  const { store } = fakeSheet();
+  const { movementLog, inventoryBalance, branchHistory } = require('../lib/physical-inventory-sheets');
+  const order = { date: day, movementAt: day+'T14:00:00Z', receivedAtCapture:true, actual:{[id]:6} };
+  for (const location of ['sucursal','cedis']) {
+    let result;
+    for (const [kind,qty] of [['entry',10],['exit',2],['waste',1],['increase',0.5],['decrease',1]]) {
+      const command = {action:'add-entry', kind, qty, requestId:randomUUID(), id, note:'Prueba'};
+      await store.handle(location,'vegetales',day,user,command);
+      result = await store.handle(location,'vegetales',day,user,command);
+      await assert.rejects(store.handle(location,'vegetales',day,user,{...command,qty:20}),{status:409});
+    }
+    assert.equal(result.entries.length,5);
+    const log = movementLog(location,day,result.catalog,[order],[],result.balanceEntries);
+    assert.equal(log.length,6);
+    assert.equal(log.find(row=>row.label==='Merma').qty,-1);
+    if (location==='sucursal') {
+      assert.equal(branchHistory(day,log)[0].lines[0].qty,12.5);
+      assert.equal(branchHistory('2026-11-30',log)[0].lines.length,0);
+    } else {
+      const count = {countedAt:day+'T01:00:00Z',lines:[{id,qty:10}]};
+      const entries = result.balanceEntries.map(row=>({...row,at:day+'T12:00:00Z'}));
+      assert.equal(inventoryBalance(location,count,[order],day,[],entries).lines[0].qty,10.5);
+    }
+  }
 });

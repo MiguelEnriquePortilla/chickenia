@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { api, el, orderTotals } = window.ChicanitoStock;
+  const { api, el } = window.ChicanitoStock;
   const byId = id => document.getElementById(id);
   const share = byId('overview-share');
   const detail = byId('overview-inventory-detail');
@@ -107,22 +107,11 @@
 
   async function inventorySection([warehouse, category, name], day) {
     const cedis = warehouse === 'cedis';
-    const query = 'physical-inventory&location=cedis&category=' + category + '&date=' + day;
-    const orderAction = category === 'proteinas' ? 'cedis-proteins' : 'cedis-vegetables';
     try {
-      const data = await api(cedis ? query : orderAction);
-      if (!cedis) {
-        const earliest = new Date(data.day + 'T12:00:00Z');
-        earliest.setUTCDate(earliest.getUTCDate() - 6);
-        if (day < earliest.toISOString().slice(0, 10) || day > data.day) {
-          return { name, status: 'Fuera del historial de inventario' };
-        }
-      }
+      const data = await api('physical-inventory&location=' + warehouse + '&category=' + category + '&date=' + day);
       if (data.balanceUnavailable) return { name, status: 'Datos no disponibles' };
-      const values = cedis
-        ? new Map(data.balance?.lines.map(line => [line.id, line.qty]))
-        : orderTotals(data.orders, day);
-      if (!values.size) return { name, status: cedis ? 'Sin registro' : 'Sin entregas registradas' };
+      const values = new Map(data.balance?.lines.map(line => [line.id, line.qty]));
+      if (!values.size) return { name, status: cedis ? 'Sin registro' : 'Sin movimientos' };
       const lines = data.catalog.filter(item => cedis || values.has(item.id))
         .map(item => ({ ...item, qty: values.get(item.id) ?? null }));
       return { name, lines };
@@ -133,7 +122,7 @@
 
   function renderInventory(records, flags) {
     detail.replaceChildren();
-    const note = 'El remanente de Sucursal corresponde a lo recibido de CEDIS en la fecha seleccionada.';
+    const note = 'Sucursal incluye los pedidos recibidos y los movimientos del día.';
     const text = [note];
     detail.append(el('p', note));
     let available = 0;

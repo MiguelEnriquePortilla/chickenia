@@ -18,7 +18,6 @@ function validate(lines){
   if(out.closing!=null&&fields.slice(0,3).every(f=>out[f]!=null)&&out.closing>out.previous+out.initial+out.additional+1e-7)throw Error(p.name+': el sobrante supera la cantidad registrada.');
   return out;
  });
- const rosti=parsed[0];if((rosti.initial||0)+(rosti.additional||0)>30)throw Error('Rosticero produce solo 30 pollos al día. El pollo adicional va en Hornos.');
  return parsed;
 }
 function service(query){

@@ -32,7 +32,7 @@ function createStore(call=sheets,{test=false,kind='proteins'}={}){
   if(input.action==='request-delivered'){
    if(!input.lines.some(line=>line.qty>0))fail('Escribe una cantidad mayor a cero.');
    const lines=Object.fromEntries(input.lines.map(({id,qty})=>[id,qty]));
-   const order={id:randomUUID(),type:'request',date:day,movementDate:day,movementAt:new Date().toISOString(),movedBy:user.name,actor:user.name,receivedAtCapture:true,actual:{...lines},lines,revision:1};
+   const order={id:randomUUID(),type:'request',date:day,movementDate:day,movementAt:new Date().toISOString(),movedBy:user.name,actor:user.name,receivedAtCapture:true,transferStock:true,actual:{...lines},lines,revision:1};
    event={kind:'create',requestId:input.requestId,order};
   }else if(input.action==='amend-quantity'){
    const order=state.orders.find(item=>item.id===input.orderId),line=input.lines[0];

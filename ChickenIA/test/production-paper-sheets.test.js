@@ -12,7 +12,8 @@ test('paper production revisions are safe and retrievable',async()=>{
  await assert.rejects(service.save(draft,'ANA'),{status:409});
  const loaded=await service.get(draft.date);assert.equal(loaded.lines[0].initial,8);
  const updated=await service.save(loaded,'ANA');assert.equal(updated.revision,2);assert.equal(rows.length,2);
- const invalid=paper.blank();invalid[0].initial=31;await assert.rejects(service.save({date:draft.date,revision:2,lines:invalid},'ANA'),/30/);
+ const extra=paper.blank();extra[0].initial=61;await service.save({date:draft.date,revision:2,lines:extra},'ANA');
+ assert.equal((await service.get(draft.date)).lines[0].initial,61);
 });
 test('paper endpoint uses Sheets for new dates',async()=>{
  const auth=require('../lib/inventory-auth'),handler=require('../lib/production-paper-handler'),original=auth.authenticate;
