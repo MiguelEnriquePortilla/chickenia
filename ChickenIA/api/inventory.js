@@ -64,9 +64,9 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const currentDay = today(new Date());
         const day = body ? currentDay : req.query.date ?? currentDay;
         if (!inventory.previousDays(currentDay).includes(day)) throw new InventoryError('Fecha fuera del historial de inventario.',422);
-        const result = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, day, user, body);
+        const { balanceCount, balanceEntries, ...result } = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, day, user, body);
         result.balance = null;
-        if (result.counts.length) {
+        if (balanceCount) {
           const vegetables = req.query.category === 'vegetales';
           const source = test
             ? require('../lib/protein-orders-sheets').createStore(undefined, { test, kind: vegetables ? 'vegetables' : 'proteins' })
@@ -77,7 +77,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           ]).catch(() => null);
           if (inputs) {
             const [movements, purchases] = inputs;
-            result.balance = inventory.inventoryBalance(req.query.location, result.counts[0], movements.orders, day, purchases, result.entries);
+            result.balance = inventory.inventoryBalance(req.query.location, balanceCount, movements.orders, day, purchases, balanceEntries);
           } else {
             result.balanceUnavailable = true;
           }

@@ -88,7 +88,7 @@
     const movement = warehouse === 'cedis'
       ? ' más las compras recibidas y las entradas de inventario posteriores, menos los pedidos posteriores.'
       : ' más las entradas posteriores desde CEDIS.';
-    const basis = 'Conteo del ' + source + movement;
+    const basis = 'Saldo calculado desde el conteo del ' + source + movement;
     panel.append(el('p', basis));
     const report = [label + ' · ' + categories[category], basis];
     const chickens = model.catalog.filter(item => item.unit === 'pollos');
@@ -119,7 +119,7 @@
     open.type = 'button';
     if (!products.length) {
       open.disabled = true;
-      panel.append(open, el('p', 'Registra un conteo para agregar inventario.'));
+      panel.append(open, el('p', 'Para agregar inventario se requiere un conteo de los últimos seis días.'));
       return;
     }
     open.setAttribute('aria-controls', 'inventory-entry-form');

@@ -73,7 +73,7 @@ function createStore(call = sheets, { test = false } = {}) {
     const result = await call('/values/' + encodeURIComponent(`'${tab}'!A2:G`));
     const days = previousDays(day);
     return (result.values || [])
-      .filter(([date, warehouse, group]) => days.includes(date) && warehouse === locations[location] && group === categories[category])
+      .filter(([date, warehouse, group]) => (location === 'cedis' ? datePattern.test(date) && date <= day : days.includes(date)) && warehouse === locations[location] && group === categories[category])
       .map(row => JSON.parse(row[6]));
   }
 
@@ -90,12 +90,19 @@ function createStore(call = sheets, { test = false } = {}) {
       if (!latest.has(record.date) || record.revision > latest.get(record.date).revision) latest.set(record.date, record);
       if (!initial.has(record.date) || record.revision < initial.get(record.date).revision) initial.set(record.date, record);
     }
+    // The six-day editing window must not expire the CEDIS opening balance.
+    const days = previousDays(day);
+    const countFor = date => {
+      const { requestId, fingerprint, ...count } = latest.get(date);
+      return { ...count, countedAt: initial.get(date).at };
+    };
+    const lastDate = [...latest.keys()].sort().at(-1);
     return {
-      day, catalog, entries: manualEntries.reverse(),
-      counts: previousDays(day).filter(date => latest.has(date)).map(date => {
-        const { requestId, fingerprint, ...count } = latest.get(date);
-        return { ...count, countedAt: initial.get(date).at };
-      }),
+      day, catalog,
+      entries: manualEntries.filter(entry => days.includes(entry.date)).reverse(),
+      counts: days.filter(date => latest.has(date)).map(countFor),
+      balanceCount: lastDate && countFor(lastDate),
+      balanceEntries: manualEntries,
     };
   }
 

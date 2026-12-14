@@ -182,3 +182,24 @@ test('the physical inventory route uses Sheets and requires permission for write
     Object.assign(auth, originals);
   }
 });
+
+test('CEDIS carries the corrected balance past six days without reopening history', async () => {
+  const { rows, store } = fakeSheet();
+  const load = date => store.handle('cedis', 'vegetales', date, user);
+  const add = (date, fields) => rows.push([date, 'CEDIS', 'Vegetales', '', '', '', JSON.stringify({
+    date, at: date + 'T12:00:00Z', ...fields,
+  })]);
+  add('2026-12-08', { revision: 1, lines: [{ id, qty: 10 }] });
+  add('2026-12-08', { action: 'add-entry', at: '2026-12-08T13:00:00Z', id, qty: 4 });
+  add('2026-12-08', { revision: 2, at: '2026-12-08T14:00:00Z', lines: [{ id, qty: 12 }] });
+  add('2026-12-15', { revision: 1, lines: [{ id, qty: 0 }] });
+  const result = await load('2026-12-14');
+  assert.deepEqual(result.counts, []);
+  assert.deepEqual(result.entries, []);
+  const { inventoryBalance } = require('../lib/physical-inventory-sheets');
+  const orders = [{ date: '2026-12-10', movementAt: '2026-12-10T12:00:00Z', receivedAtCapture: true, actual: { [id]: 3 } }];
+  const balance = inventoryBalance('cedis', result.balanceCount, orders, result.day, [], result.balanceEntries);
+  assert.equal(balance.lines[0].qty, 13);
+  assert.equal((await load('2026-12-15')).balanceCount.lines[0].qty, 0);
+  assert.equal((await load('2026-12-07')).balanceCount, undefined);
+});

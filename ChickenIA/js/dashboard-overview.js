@@ -104,7 +104,7 @@
       } else {
         available++;
         if (countedAt) {
-          const source = 'Conteo del ' + shortDate.format(new Date(countedAt));
+          const source = 'Saldo calculado desde el conteo del ' + shortDate.format(new Date(countedAt));
           box.append(el('p', source));
           text.push(source);
         }
