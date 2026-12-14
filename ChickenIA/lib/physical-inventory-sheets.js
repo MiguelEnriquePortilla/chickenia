@@ -31,37 +31,47 @@ function previousDays(day, length = 6) {
   });
 }
 
-function inventoryBalance(location, count, orders, throughDay, purchases = [], manualEntries = []) {
-  if (!count || !Number.isFinite(Date.parse(count.countedAt))) return null;
-  const transfers = new Map();
+function inventoryBalance(location, count, orders, throughDay, purchases = [], manualEntries = [], catalogIds) {
   const incoming = location === 'sucursal';
-  const countedAt = Date.parse(count.countedAt);
-  for (const order of orders) {
-    if (!order.receivedAtCapture || (throughDay && order.date > throughDay) || !(Date.parse(order.movementAt) > countedAt)) continue;
-    for (const [id, qty] of Object.entries(order.actual ?? {})) {
-      transfers.set(id, (transfers.get(id) || 0) + Math.round(qty * 1000));
-    }
+  const cutoff = count ? Date.parse(count.countedAt) : -Infinity;
+  if (count && !Number.isFinite(cutoff)) return null;
+  const stock = new Map((count?.lines ?? []).map(({ id, qty }) => [id, {
+    counted: qty, start: cutoff, units: Math.round(qty * 1000), moved: 0,
+  }]));
+  // A product with no opening balance starts with its first recorded entry.
+  function add(id, qty, at) {
+    if (!(at > cutoff) || !(qty > 0)) return;
+    const line = stock.get(id) ?? { counted: null, start: at, units: 0, moved: 0 };
+    if (line.counted === null) line.start = Math.min(line.start, at);
+    line.units += Math.round(qty * 1000);
+    stock.set(id, line);
   }
-  const entries = new Map();
   if (!incoming) {
     for (const purchase of purchases) {
-      if (!purchase.received || purchase.date > throughDay || !(Date.parse(purchase.at) > countedAt)) continue;
+      if (!purchase.received || purchase.date > throughDay) continue;
       for (const { id, inventoryId = id, qty } of purchase.lines) {
-        entries.set(inventoryId, (entries.get(inventoryId) || 0) + Math.round(qty * 1000));
+        if (stock.has(inventoryId) || catalogIds?.has(inventoryId)) add(inventoryId, qty, Date.parse(purchase.at));
       }
     }
     for (const { date, at, id, qty } of manualEntries) {
-      if ((throughDay && date > throughDay) || !(Date.parse(at) > countedAt)) continue;
-      entries.set(id, (entries.get(id) || 0) + Math.round(qty * 1000));
+      if (throughDay && date > throughDay) continue;
+      add(id, qty, Date.parse(at));
+    }
+  }
+  if (!stock.size) return null;
+  for (const order of orders) {
+    if (!order.receivedAtCapture || (throughDay && order.date > throughDay)) continue;
+    for (const [id, qty] of Object.entries(order.actual ?? {})) {
+      const line = stock.get(id);
+      if (line && Date.parse(order.movementAt) > line.start) line.moved += Math.round(qty * 1000);
     }
   }
   return {
-    countedAt: count.countedAt,
-    lines: count.lines.map(({ id, qty }) => {
-      const movement = transfers.get(id) || 0;
-      const balance = Math.round(qty * 1000) + (incoming ? movement : (entries.get(id) || 0) - movement);
-      return { id, qty: balance / 1000, counted: qty, [incoming ? 'received' : 'sent']: movement / 1000 };
-    }),
+    countedAt: count?.countedAt ?? null,
+    lines: Array.from(stock, ([id, { units, moved, counted }]) => ({
+      id, qty: (units + (incoming ? moved : -moved)) / 1000, counted,
+      [incoming ? 'received' : 'sent']: moved / 1000,
+    })),
   };
 }
 
@@ -120,11 +130,7 @@ function createStore(call = sheets, { test = false } = {}) {
       if (previous && previous.fingerprint !== fingerprint) throw new InventoryError('La solicitud ya corresponde a otra entrada.', 409);
       return Boolean(previous);
     }
-    const current = view(location, category, day, catalog, entries);
-    if (repeated(entries)) return current;
-    if (!current.counts[0]?.lines.some(line => line.id === id)) {
-      throw new InventoryError('Registra un conteo del producto antes de agregar inventario.');
-    }
+    if (repeated(entries)) return view(location, category, day, catalog, entries);
     const record = { action: 'add-entry', date: day, requestId, fingerprint, id, qty, note, actor: user.name, at: new Date().toISOString() };
     const range = { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 };
     const name = `chickenia_entry_${sheetId}_${category}_${requestId.replaceAll('-', '_')}`;

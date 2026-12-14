@@ -90,6 +90,28 @@ try:
   page.goto(base+'/index.html');expect(page.locator('a.home-history[href="/manejo-inventario.html"]')).to_have_count(1)
   assert not errors,errors
   assert not writes,writes
+  # Isolated empty inventory, intercepting both reads and saves.
+  stock=browser.new_page(viewport={'width':390,'height':844})
+  stock.route('https://**/*',lambda r:r.abort())
+  for category,unit in [('proteinas','pollos'),('vegetales','kg')]:
+   model={'day':'2026-12-14','canWrite':True,'catalog':[{'id':'a','name':'Producto','unit':unit}],'counts':[],'entries':[],'balance':None}
+   def respond(route):
+    if route.request.method=='POST':
+     body=route.request.post_data_json
+     assert body['action']=='add-entry' and body['note']=='Prueba' and body['id']=='a'
+     model['balance']={'countedAt':None,'lines':[{'id':'a','qty':body['qty']}]}
+    route.fulfill(json=model)
+   stock.route('**/api/inventory?action=physical-inventory*',respond)
+   stock.goto(base+'/manejo-inventario.html?almacen=cedis&inventario='+category)
+   stock.get_by_role('button',name='Agregar inventario').click()
+   form=stock.locator('#inventory-entry-form')
+   form.locator('select').select_option('a')
+   form.locator('input').fill('5')
+   form.locator('textarea').fill('Prueba')
+   form.locator('button').click()
+   expect(stock.locator('.inventory-row strong')).to_have_text('5 '+unit)
+   expect(stock.locator('body')).not_to_contain_text('conteo')
+   stock.unroute('**/api/inventory?action=physical-inventory*')
   browser.close()
  print('PASS: vertical cards, Mobile hidden, Sucursal and CEDIS retained, real balances, empty dates, week details, 320/390/1440, standalone header and dark theme. No production writes.')
 finally:

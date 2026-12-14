@@ -36,7 +36,7 @@
   const intro = el('div');
   intro.className = 'inventory-section-intro';
   intro.dataset.areaTone = receiptMode ? 'cocina' : 'rosticero';
-  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : branchOrderMode ? 'Pedido a CEDIS' : 'Conteo físico');
+  const description = el('p', receiptMode ? 'De CEDIS a Sucursal' : branchOrderMode ? 'Pedido a CEDIS' : 'Existencias y entradas');
   description.className = 'inventory-section-direction';
   const art = document.querySelector(`#inventory-cards [data-area-tone="${intro.dataset.areaTone}"] .inventory-card-art`).cloneNode(true);
   title.before(intro);
@@ -48,7 +48,6 @@
   const quantity = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
   const dateFormat = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const formatDate = date => dateFormat.format(new Date(date + 'T12:00:00Z'));
-  const countHint = 'Deja en blanco lo que aún no contaste. Escribe 0 para registrar que no hay existencias.';
   let model, period = 'today', dirty = false, busy = false, pending;
 
   function message(text = '') {
@@ -76,21 +75,13 @@
     if (!model.balance) {
       panel.append(el('p', model.balanceUnavailable
         ? 'No se pudo consultar el saldo actualizado.'
-        : 'Aún no hay un conteo reciente para calcular el saldo.'));
+        : 'Aún no hay saldos registrados.'));
       if (canAdd) showEntryControl(panel);
       parent.append(panel);
       return;
     }
     const balances = new Map(model.balance.lines.map(line => [line.id, line]));
-    const source = new Intl.DateTimeFormat('es-MX', {
-      dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City'
-    }).format(new Date(model.balance.countedAt));
-    const movement = warehouse === 'cedis'
-      ? ' más las compras recibidas y las entradas de inventario posteriores, menos los pedidos posteriores.'
-      : ' más las entradas posteriores desde CEDIS.';
-    const basis = 'Saldo calculado desde el conteo del ' + source + movement;
-    panel.append(el('p', basis));
-    const report = [label + ' · ' + categories[category], basis];
+    const report = [label + ' · ' + categories[category], formatDate(model.day)];
     const chickens = model.catalog.filter(item => item.unit === 'pollos');
     if (chickens.length && chickens.every(item => balances.has(item.id))) {
       const total = chickens.reduce((sum, item) => sum + balances.get(item.id).qty, 0);
@@ -100,7 +91,7 @@
     }
     for (const item of model.catalog) {
       const entry = balances.get(item.id);
-      const value = entry ? quantity.format(entry.qty) + ' ' + item.unit : 'Sin conteo';
+      const value = entry ? quantity.format(entry.qty) + ' ' + item.unit : 'Sin registro';
       const row = el('div');
       row.className = 'inventory-row';
       row.append(el('span', item.name), el('strong', value));
@@ -113,15 +104,9 @@
   }
 
   function showEntryControl(panel) {
-    const countedIds = new Set(model.counts[0]?.lines.map(line => line.id));
-    const products = model.catalog.filter(item => countedIds.has(item.id));
+    const products = model.catalog;
     const open = el('button', 'Agregar inventario');
     open.type = 'button';
-    if (!products.length) {
-      open.disabled = true;
-      panel.append(open, el('p', 'Para agregar inventario se requiere un conteo de los últimos seis días.'));
-      return;
-    }
     open.setAttribute('aria-controls', 'inventory-entry-form');
     open.setAttribute('aria-expanded', 'false');
     const form = el('form');
@@ -281,120 +266,6 @@
     host.append(receiptDay(model.day, 'Hoy · ' + formatDate(model.day), true), history);
   }
 
-  function countForm(record, date) {
-    const form = el('form');
-    const fields = el('fieldset');
-    const counts = new Map(record?.lines.map(({ id, qty }) => [id, qty]));
-    const inputs = model.catalog.map(item => {
-      const label = el('label');
-      label.className = 'inventory-row';
-      const name = el('span', item.name);
-      const unit = el('small', item.unit);
-      unit.className = 'inventory-unit';
-      name.append(unit);
-      const input = el('input');
-      Object.assign(input, { type: 'number', inputMode: 'decimal', min: '0', max: '1000000', step: '0.001', value: counts.get(item.id) ?? '' });
-      label.append(name, input);
-      fields.append(label);
-      return { id: item.id, input };
-    });
-
-    let note;
-    if (record) {
-      const label = el('label', 'Motivo de la corrección');
-      label.className = 'inventory-note';
-      note = el('textarea');
-      Object.assign(note, { rows: 2, required: true, maxLength: 1000 });
-      label.append(note);
-      fields.append(label);
-    }
-    fields.append(el('button', record ? 'Guardar corrección' : 'Guardar conteo'));
-    form.append(fields);
-    form.oninput = () => { dirty = true; };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (busy) return;
-      const lines = inputs.filter(({ input }) => input.value !== '').map(({ id, input }) => ({ id, qty: input.valueAsNumber }));
-      if (!lines.length) {
-        message('Captura al menos una cantidad. Escribe 0 si contaste que no hay existencias.');
-        inputs[0].input.focus();
-        return;
-      }
-      const payload = { date, revision: record?.revision || 0, note: note?.value.trim() || '', lines };
-      const signature = JSON.stringify(payload);
-      if (pending?.signature !== signature) pending = { signature, requestId: crypto.randomUUID() };
-      busy = true;
-      fields.disabled = true;
-      message('Guardando…');
-      try {
-        model = await api(endpoint, { ...payload, requestId: pending.requestId });
-        dirty = false;
-        pending = null;
-        render();
-        const savedPanel = host.querySelector(`[data-date="${date}"]`);
-        if (savedPanel) savedPanel.open = true;
-        message(record ? 'Corrección guardada.' : 'Conteo guardado.');
-      } catch (error) {
-        message(error.message);
-        if (error.status === 409) {
-          const refresh = el('button', 'Consultar versión guardada');
-          refresh.type = 'button';
-          refresh.onclick = () => {
-            if (!confirm('¿Descartar los cambios sin guardar y consultar la última versión?')) return;
-            dirty = false;
-            pending = null;
-            load().catch(error => message(error.message));
-          };
-          status.append(' ', refresh);
-        }
-      } finally {
-        busy = false;
-        fields.disabled = false;
-      }
-    };
-    return form;
-  }
-
-  function showLatestCount(record, historyButton) {
-    const actions = el('div');
-    actions.className = 'inventory-count-actions';
-    const view = el('button', 'Último registro de ' + record.actor);
-    const edit = el('button', 'Corregir conteo');
-    const details = el('section');
-    details.id = 'inventory-latest-count';
-    details.className = 'inventory-record inventory-balance';
-    details.hidden = true;
-    let active;
-    for (const button of [view, edit]) {
-      button.type = 'button';
-      button.setAttribute('aria-controls', details.id);
-      button.setAttribute('aria-expanded', 'false');
-      button.onclick = () => {
-        if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
-        dirty = false;
-        pending = null;
-        message();
-        active = active === button ? null : button;
-        view.setAttribute('aria-expanded', String(active === view));
-        edit.setAttribute('aria-expanded', String(active === edit));
-        details.hidden = !active;
-        details.replaceChildren();
-        if (active === view) {
-          if (record.note) details.append(el('p', record.note));
-          showLines(details, record.lines);
-        }
-        if (active === edit) {
-          details.append(el('p', countHint), countForm(record, record.date));
-          details.querySelector('input')?.focus();
-        }
-      };
-    }
-    actions.append(view);
-    if (model.canWrite) actions.append(edit);
-    actions.append(historyButton);
-    host.append(actions, details);
-  }
-
   function render() {
     host.replaceChildren();
     if (receiptMode || branchOrderMode) return showReceipts();
@@ -429,14 +300,6 @@
     if (today) {
       host.append(el('p', formatDate(model.day)));
       showBalance(host);
-      const record = model.counts.find(count => count.date === model.day);
-      if (record) {
-        showLatestCount(record, switchView);
-        return;
-      }
-      if (model.canWrite) {
-        host.append(el('p', countHint), countForm(record, model.day));
-      } else host.append(el('p', 'Aún no hay conteo de hoy.'));
       host.append(switchView);
       return;
     }
@@ -452,37 +315,15 @@
         showLines(panel, [{ id, qty }]);
         host.append(panel);
       }
-      host.append(el('h3', 'Conteos físicos'));
-    }
-    const history = model.counts.filter(count => count.date !== model.day);
-    if (!history.length) host.append(el('p', 'Aún no hay conteos en los cinco días anteriores.'));
-    for (const record of history) {
-      const panel = el('details');
-      panel.className = 'inventory-record';
-      panel.dataset.date = record.date;
-      panel.append(el('summary', `${formatDate(record.date)} · ${record.actor}`));
-      if (record.note) panel.append(el('p', record.note));
-      showLines(panel, record.lines);
-      if (model.canWrite) {
-        const edit = el('button', 'Corregir conteo');
-        edit.type = 'button';
-        edit.onclick = () => {
-          const cancel = el('button', 'Volver al historial');
-          cancel.type = 'button';
-          cancel.onclick = () => {
-            if (busy || (dirty && !confirm('¿Descartar los cambios sin guardar?'))) return;
-            dirty = false;
-            pending = null;
-            message();
-            render();
-          };
-          for (const other of host.querySelectorAll('details')) other.hidden = other !== panel;
-          panel.replaceChildren(el('summary', formatDate(record.date)), countForm(record, record.date), cancel);
-          panel.open = true;
-        };
-        panel.append(edit);
+      if (model.counts.length) host.append(el('h3', 'Saldos iniciales anteriores'));
+      for (const record of model.counts) {
+        const panel = el('details');
+        panel.className = 'inventory-record';
+        panel.append(el('summary', formatDate(record.date) + ' · ' + record.actor));
+        if (record.note) panel.append(el('p', record.note));
+        showLines(panel, record.lines);
+        host.append(panel);
       }
-      host.append(panel);
     }
     host.append(switchView);
   }

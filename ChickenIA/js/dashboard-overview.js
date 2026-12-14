@@ -122,10 +122,10 @@
       const values = cedis
         ? new Map(data.balance?.lines.map(line => [line.id, line.qty]))
         : orderTotals(data.orders, day);
-      if (!values.size) return { name, status: cedis ? 'Sin conteo' : 'Sin entregas registradas' };
+      if (!values.size) return { name, status: cedis ? 'Sin registro' : 'Sin entregas registradas' };
       const lines = data.catalog.filter(item => cedis || values.has(item.id))
         .map(item => ({ ...item, qty: values.get(item.id) ?? null }));
-      return { name, lines, countedAt: data.balance?.countedAt };
+      return { name, lines };
     } catch (error) {
       return { name, status: error.status === 422 ? 'Fuera del historial de inventario' : 'Datos no disponibles' };
     }
@@ -137,7 +137,7 @@
     const text = [note];
     detail.append(el('p', note));
     let available = 0;
-    records.forEach(({ name, lines, status, countedAt }) => {
+    records.forEach(({ name, lines, status }) => {
       const box = el('section');
       const title = el('h3', name);
       box.append(title);
@@ -148,22 +148,15 @@
         flags.push(name + ': ' + status.toLowerCase() + '.');
       } else {
         available++;
-        if (countedAt) {
-          const source = 'Saldo calculado desde el conteo del ' + shortDate.format(new Date(countedAt));
-          box.append(el('p', source));
-          text.push(source);
-        }
         const list = el('dl');
         for (const item of lines) {
-          const value = item.qty == null ? 'Sin conteo' : number.format(item.qty) + ' ' + item.unit;
+          const value = item.qty == null ? 'Sin registro' : number.format(item.qty) + ' ' + item.unit;
           const row = el('div');
           row.append(el('dt', item.name), el('dd', value));
           list.append(row);
           text.push(item.name + ': ' + value);
         }
         if (lines.some(item => item.qty < 0)) flags.push(name + ': hay un saldo negativo para revisar.');
-        const missing = lines.filter(item => item.qty == null).length;
-        if (missing) flags.push(name + ': ' + missing + (missing === 1 ? ' producto sin conteo.' : ' productos sin conteo.'));
         box.append(list);
       }
       detail.append(box);

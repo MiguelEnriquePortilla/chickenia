@@ -60,7 +60,7 @@ test('independent CEDIS entries are audited, idempotent and isolated from counts
   const { inventoryBalance } = require('../lib/physical-inventory-sheets');
   const args = ['cedis', 'vegetales', day, user];
   const command = { action: 'add-entry', requestId: randomUUID(), id, qty: 2.5, note: 'Entrada de prueba' };
-  await assert.rejects(store.handle(...args, command), /conteo/);
+
   const initial = await store.handle(...args, {
     date: day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 10 }],
   });
@@ -172,12 +172,16 @@ test('the physical inventory route uses Sheets and requires permission for write
     assert.equal(initial.status, 200);
     const command = { date: initial.data.day, revision: 0, requestId: randomUUID(), lines: [{ id, qty: 1 }] };
     assert.equal((await request('POST', command, null)).status, 403);
-    const saved = await request('POST', command);
+    assert.equal((await request('POST', command)).status, 409);
+    const entry = { action: 'add-entry', requestId: randomUUID(), id, qty: 1, note: 'Llegó mercancía' };
+    const saved = await request('POST', entry);
     assert.equal(saved.status, 200);
-    assert.deepEqual(saved.data.balance.lines, [{ id, qty: 1, counted: 1, sent: 0 }]);
+    assert.deepEqual(saved.data.balance.lines, [{ id, qty: 1, counted: null, sent: 0 }]);
+    assert.deepEqual((await request('POST', entry)).data.balance, saved.data.balance);
+    assert.deepEqual((await request('GET')).data.balance, saved.data.balance);
     actor = { ...user, role: 'kitchen' };
     assert.equal((await request('GET')).data.canWrite, false);
-    assert.equal((await request('POST', command)).status, 403);
+    assert.equal((await request('POST', entry)).status, 403);
   } finally {
     Object.assign(auth, originals);
   }
@@ -202,4 +206,28 @@ test('CEDIS carries the corrected balance past six days without reopening histor
   assert.equal(balance.lines[0].qty, 13);
   assert.equal((await load('2026-12-15')).balanceCount.lines[0].qty, 0);
   assert.equal((await load('2026-12-07')).balanceCount, undefined);
+});
+
+test('CEDIS starts balances with manual entries or receipts, and only subtracts later shipments', () => {
+  const { inventoryBalance } = require('../lib/physical-inventory-sheets');
+  const stamp = hour => day + 'T' + hour + ':00:00Z';
+  const purchases = [{ received: true, date: day, at: stamp(11), lines: [
+    { id: 'other-category', qty: 2 }, { id: 'supplier', inventoryId: id, qty: 5 },
+  ] }];
+  const orders = [10,12].map(hour => ({ receivedAtCapture: true, date: day, movementAt: stamp(hour), actual: { [id]: 2 } }));
+  const entries = [{ id, qty: 3.5, date: day, at: stamp(13) }];
+  const balance = inventoryBalance('cedis', null, orders, day, purchases, entries, new Set([id]));
+  assert.deepEqual(balance.lines, [{ id, counted: null, sent: 2, qty: 6.5 }]);
+  assert.equal(inventoryBalance('cedis', null, orders, day, [], entries).lines[0].qty, 3.5);
+});
+
+test('CEDIS accepts whole chickens without a prior balance and keeps the note', async () => {
+  const { store } = fakeSheet();
+  const add = qty => store.handle('cedis', 'proteinas', day, user, {
+    action: 'add-entry', id: 'MERPOL:0', qty, note: 'Entrega', requestId: randomUUID(),
+  });
+  await assert.rejects(add(1.5), /entero/);
+  const result = await add(5);
+  assert.equal(result.entries[0].note, 'Entrega');
+  assert.deepEqual(result.counts, []);
 });

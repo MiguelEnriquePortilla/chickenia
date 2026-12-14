@@ -60,13 +60,16 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         const test = req.query.test === '1';
         if (test && user.name !== 'MIGUEL') throw new InventoryError('Prueba disponible para Dirección.',403);
         const body = req.method === 'POST' ? (req.body || {}) : undefined;
+        if (req.method === 'POST' && body.action !== 'add-entry') {
+          throw new InventoryError('Actualiza la página para registrar una entrada de inventario.', 409);
+        }
         const inventory = require('../lib/physical-inventory-sheets');
         const currentDay = today(new Date());
         const day = body ? currentDay : req.query.date ?? currentDay;
         if (!inventory.previousDays(currentDay, 7).includes(day)) throw new InventoryError('Fecha fuera del historial de inventario.',422);
         const { balanceCount, balanceEntries, ...result } = await physicalStore(undefined,{ test }).handle(req.query.location, req.query.category, day, user, body);
         result.balance = null;
-        if (balanceCount) {
+        if (balanceCount || req.query.location === 'cedis') {
           const vegetables = req.query.category === 'vegetales';
           const source = test
             ? require('../lib/protein-orders-sheets').createStore(undefined, { test, kind: vegetables ? 'vegetables' : 'proteins' })
@@ -77,7 +80,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
           ]).catch(() => null);
           if (inputs) {
             const [movements, purchases] = inputs;
-            result.balance = inventory.inventoryBalance(req.query.location, balanceCount, movements.orders, day, purchases, balanceEntries);
+            result.balance = inventory.inventoryBalance(req.query.location, balanceCount, movements.orders, day, purchases, balanceEntries, new Set(result.catalog.map(item => item.id)));
           } else {
             result.balanceUnavailable = true;
           }
