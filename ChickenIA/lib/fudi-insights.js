@@ -8,6 +8,14 @@ const finite=Number.isFinite;
 function validate({day,kind,result:r},date){
  if(day!==date||!r||typeof r!=='object')return false;
  if(kind==='check')return true;
+ if(kind==='ranking'){
+  const list=(xs,ok,max=5)=>Array.isArray(xs)&&xs.length<=max&&xs.every(x=>x&&label(x.name)&&x.name.trim()&&ok(x));
+  return r.end===offset(day,-1)&&r.start===offset(day,-28)&&r.previous===offset(day,-56)&&
+   natural(r.total)&&r.total>0&&natural(r.items)&&r.items>0&&natural(r.previousItems)&&r.previousItems>0&&
+   list(r.units,x=>natural(x.n)&&x.n>0)&&list(r.sales,x=>natural(x.n)&&x.n>0)&&
+   list(r.gains,x=>natural(x.n)&&natural(x.was)&&x.was>0&&x.n>x.was)&&
+   list(r.cuts,x=>natural(x.n)&&natural(x.was),8)&&list(r.breast,x=>natural(x.n)&&natural(x.was),1);
+ }
  if(kind==='margin')return r.end===offset(day,-1)&&[r.now,r.before].every(p=>p&&label(p.name)&&p.sales>0&&
   ['sales','items','cost','missing','productSales','productCost'].every(k=>natural(p[k]))&&p.productSales<=p.items&&p.productCost<=p.cost);
  if(kind==='stock')return natural(r.count)&&label(r.name)&&finite(r.qty)&&label(r.unit)&&(r.count?r.qty<0:r.qty===0);
@@ -26,7 +34,7 @@ async function save(req,res,key,sql){
  let data;
  try{
   const {insights,signature}=req.body;
-  if(typeof insights!=='string'||insights.length>4096||!crypto.verify(null,Buffer.from('insights:'+insights),key,Buffer.from(signature,'base64')))throw Error();
+  if(typeof insights!=='string'||insights.length>8192||!crypto.verify(null,Buffer.from('insights:'+insights),key,Buffer.from(signature,'base64')))throw Error();
   data=JSON.parse(insights);
   if(!validate(data,today(new Date())))throw Error();
  }catch{return res.status(403).json({error:'Invalid insight'});}
@@ -58,7 +66,7 @@ async function load(current){
  try{
   const db=require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
   for(const {kind,day,result:data,updated} of await db('SELECT kind,day::text,result,updated FROM chickenia_fudi_insights',[])){
-   if(['menu','stock','cost','margin'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
+   if(['menu','stock','cost','margin','ranking'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
   }
  }catch{console.warn('Fudi aggregates unavailable');}
  return result;
