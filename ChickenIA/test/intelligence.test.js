@@ -24,7 +24,18 @@ test('report uses the existing inventory session',async()=>{
     if(productionKey){
       if(view==='home')assert.equal(response.body.questions.length,6);
       if(view==='lab')assert.equal(Object.keys(response.body.days).length,183);
-      if(view==='brief')assert.equal(response.body.target,'2026-12-14');
+      if(view==='brief')assert.equal(response.body.target,day);
     }
   }
+});
+
+const day=require('../lib/inventory-domain').today(new Date());
+const offset=n=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
+const sample={through:offset(-2),rows:Array.from({length:63},(_,i)=>[offset(i-64),100,100000]),forecasts:[[day,115,120000]]};
+const engine=require('../lib/daily-forecast');
+engine.latest=async()=>sample;
+test('daily model and weekday fallback',()=>{
+  assert.equal(engine.daily(sample,day).tickets,115);
+  assert.equal(engine.daily(sample,offset(1)).model,'FI-001');
+  assert.throws(()=>engine.checked({payload:'{}',signature:'bad'},day));
 });

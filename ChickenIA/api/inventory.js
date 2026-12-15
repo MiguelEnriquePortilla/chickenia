@@ -33,6 +33,7 @@ function createHandler(getRepository = production, queryOverride, proteinStore =
         res.setHeader('Set-Cookie',auth.cookie(result.token,req));
         return res.status(200).json({user:result.user});
       }
+      if(req.method==='POST'&&action==='fudi-publish')return await require('../lib/daily-forecast').publish(req,res);
       const user = auth.authenticate(req);
       if(req.method==='GET'&&action==='intelligence')return require('../lib/intelligence').report(req,res);
       if(req.method==='GET'&&action==='session')return res.status(200).json({user});

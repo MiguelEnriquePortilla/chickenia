@@ -60,7 +60,7 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="/laboratorio.html">Laboratorio ↗</a></nav></header>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
 <section class="hero">
-<div class="line"><h1>Lunes 14 de diciembre de 2026</h1><div class="tabs"><button id="sales">Ventas</button><button id="tickets">Tickets</button></div></div>
+<div class="line"><h1>Pronóstico diario</h1><div class="tabs"><button id="sales">Ventas</button><button id="tickets">Tickets</button></div></div>
 <div class="grid">
 <div aria-live="polite"><span id="caption"></span><div class="big" id="value"></div><div id="delta"></div><small id="baseline"></small></div>
 <div><div id="chart"></div><div id="point"></div></div>
@@ -68,20 +68,20 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <div class="summary">
 <div><small id="second"></small><b id="secondary"></b></div>
 <div><small>Ticket medio</small><b id="avg"></b></div>
-<div class="method">Combinamos 9 pronósticos y damos más peso a los más precisos.</div>
+<div class="method"></div>
 </div>
 </section>
 <section class="ask" aria-labelledby="askTitle">
-<h2 id="askTitle">¿Qué quieres saber de este lunes?</h2>
+<h2 id="askTitle">¿Qué quieres saber de hoy?</h2>
 <div id="questions"></div>
 </section>
 <section class="lower">
 <article>
-<h2>¿Cuánto falló los lunes?</h2>
+<h2>¿Cuánto falló el mismo día de la semana?</h2>
 <div id="mae"></div><small id="sample"></small>
 <div id="dots"></div>
 <p class="muted" id="history"></p>
-<a class="lab" href="/laboratorio.html">Comparar los 10 modelos →</a>
+<a class="lab" href="/laboratorio.html">Histórico de los 10 modelos →</a>
 </article>
 <article>
 <div class="line"><h2>Simula tu venta</h2><button id="reset">Restablecer</button></div>
@@ -92,7 +92,7 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 </article>
 </section>
 </main>
-<footer>Chicken Chicanito · Informe privado · MXN · Ventas hasta el 12 dic · Errores históricos hasta el 30 nov de 2026</footer>
+<footer>Chicken Chicanito · Informe privado · MXN · Errores históricos hasta el 30 nov de 2026</footer>
 <script>
 async function openReport(){
  const status=document.getElementById('loading')
@@ -106,7 +106,16 @@ async function openReport(){
  window.addEventListener('pagehide',()=>document.querySelector('main').hidden=true)
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 
-const {series,estimate,count,errors,questions}=report
+const {series,estimate,count,errors,questions,target,through,model}=report
+const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mexico_City'}).format(new Date())
+const checkDate=()=>{if(!document.hidden && localDay()!==target)location.reload()}
+setInterval(checkDate,60000)
+document.addEventListener('visibilitychange',checkDate)
+const label=(d,options={day:'numeric',month:'short'})=>new Date(d+'T12:00Z').toLocaleDateString('es-MX',{timeZone:'UTC',...options})
+const title=label(target,{dateStyle:'full'})
+document.querySelector('h1').textContent=title[0].toUpperCase()+title.slice(1)
+document.querySelector('.method').textContent=(model==='FI-006'?'FI-006 · XGBoost':'FI-001 · Respaldo con el promedio de los últimos 4 días comparables')+' · Datos hasta el '+label(through,{dateStyle:'long'})
+
 function selectQuestion(index){
  document.querySelectorAll('.query').forEach((row,i)=>{
   row.querySelector('button').setAttribute('aria-expanded',i===index)
@@ -142,7 +151,7 @@ const mean=a=>a.reduce((x,y)=>x+y,0)/a.length, avg=estimate[1]/estimate[0]
 let j=1
 const fmt=v=>j?mx(v):v.toLocaleString('es-MX')
 function draw(){
- const values=series.map(r=>r[j+1]).concat(estimate[j]),names=series.map(r=>r[0].slice(-2)+' '+['oct','nov','dic'][+r[0].slice(5,7)-10]).concat('14 dic')
+ const values=series.map(r=>r[j+1]).concat(estimate[j]),names=series.map(r=>label(r[0])).concat(label(target))
  const W=$('chart').clientWidth,H=W<430?170:215,step=j?5000:25
  const lo=Math.floor(Math.min(...values)/step)*step-step,hi=Math.ceil(Math.max(...values)/step)*step
  const x=i=>42+(W-73)*i/8,y=v=>H-32-(v-lo)/(hi-lo)*(H-56)
@@ -157,7 +166,7 @@ function draw(){
  s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===8?11:5}" fill="${color}" opacity="${i===8?.24:1}"/><circle cx="${x(i)}" cy="${y(v)}" r="${i===8?6:3}" fill="${i===8?color:'#10394a'}"/>`
  if(W>490||i%2===0)s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="${i===8?color:'#c1dfeb'}">${names[i]}</text>`
  })
- $('chart').innerHTML=`<svg height="${H}" font-size="11" fill="#c1dfeb" role="img" aria-label="Ocho lunes reales y el pronóstico">${s}</svg>`
+ $('chart').innerHTML=`<svg height="${H}" font-size="11" fill="#c1dfeb" role="img" aria-label="Ocho días comparables y el pronóstico">${s}</svg>`
  const show=i=>$('point').textContent=names[i]+' · '+(i===8?'Pronóstico':'Real')+'  '+fmt(values[i])
  $('chart').onpointermove=$('chart').onpointerdown=e=>show(Math.max(0,Math.min(8,Math.round((e.clientX-$('chart').getBoundingClientRect().left-42)*8/(W-73)))))
  $('chart').onpointerleave=()=>show(8)
@@ -169,16 +178,16 @@ function render(){
  const base=mean(series.slice(-4).map(r=>r[j+1])),pct=100*(estimate[j]/base-1)
  $('caption').textContent=j?'Ventas previstas en MXN':'Tickets previstos'
  $('value').textContent=fmt(estimate[j])
- $('delta').textContent=(pct>=0?'+':'')+pct.toFixed(1)+'% frente a los 4 lunes previos'
+ $('delta').textContent=(pct>=0?'+':'')+pct.toFixed(1)+'% frente a los 4 días comparables'
  $('baseline').textContent='Promedio del periodo · '+fmt(base)
  $('second').textContent=j?'Tickets previstos':'Ventas previstas'
  $('secondary').textContent=j?estimate[0]:mx(estimate[1])
  $('avg').textContent=mx(avg,2)
  const e=errors[j],max=Math.max(...e)
  $('mae').textContent=j?mx(mean(e)):mean(e).toFixed(1)+' tickets'
- $('sample').textContent='Error absoluto promedio en '+count+' lunes de junio a noviembre'
+ $('sample').textContent='Error absoluto promedio en '+count+' días comparables de junio a noviembre'
  $('dots').innerHTML=e.map(v=>'<i class="'+(v===max?'high':'')+'" style="height:'+100*v/max+'%" title="'+fmt(v)+'"></i>').join('')
- $('history').textContent='Cada barra representa un lunes. El mayor error fue de '+fmt(max)+(j?' MXN.':' tickets.')
+ $('history').textContent='Cada barra representa un día comparable. El mayor error fue de '+fmt(max)+(j?' MXN.':' tickets.')
  draw()
 }
 const volume=$('volume'),spend=$('spend')

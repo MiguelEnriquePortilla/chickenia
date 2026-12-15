@@ -1,0 +1,62 @@
+'use strict';
+const crypto = require('node:crypto');
+const {today} = require('./inventory-domain');
+const key = crypto.createPublicKey({
+  key: Buffer.from('302a300506032b6570032100'+'146b752e47e9d04395f5de4e5f325468d1d576def1a46f60c9d710286a2db660','hex'),
+  format:'der', type:'spki'
+});
+const shift = (date,n) => new Date(Date.parse(date+'T12:00Z')+86400000*n).toISOString().slice(0,10);
+const positive = x => Number.isSafeInteger(x) && x>0;
+const sql = () => require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
+function checked(body,day){
+  const {payload,signature}=body;
+  if(!crypto.verify(null,Buffer.from(payload),key,Buffer.from(signature,'base64'))) throw Error();
+  const {through,rows,forecasts}=JSON.parse(payload);
+  if(![shift(day,-1),shift(day,-2)].includes(through) || rows.length!==63 ||
+     !rows.every(([d,n,c],i)=>d===shift(through,i-62)&&positive(n)&&positive(c)) ||
+     !forecasts.length || forecasts.length>2 ||
+     !forecasts.every(([d,n,c],i)=>d===shift(through,2-i)&&positive(n)&&positive(c))) throw Error();
+  return {through,rows,forecasts};
+}
+async function publish(req,res){
+  let data;
+  try { data=checked(req.body,today(new Date())); }
+  catch { return res.status(403).json({error:'Firma o corte inválido'}); }
+  const db=sql();
+  await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_daily (cut date PRIMARY KEY, packet jsonb NOT NULL, issued timestamptz DEFAULT now())',[]);
+  await db('INSERT INTO chickenia_fudi_daily(cut,packet) VALUES ($1,$2::jsonb) ON CONFLICT DO NOTHING',[data.through,JSON.stringify(data)]);
+  const stored=await latest();
+  return res.status(200).json({through:stored.through,forecasts:stored.forecasts});
+}
+async function latest(){
+  const [row]=await sql()('SELECT packet FROM chickenia_fudi_daily ORDER BY cut DESC LIMIT 1',[]);
+  return row.packet;
+}
+function daily({through,rows,forecasts},target,days){
+  const actuals=rows.filter(([d])=>d<=shift(target,-2)&&new Date(d).getUTCDay()===new Date(target).getUTCDay()).slice(-8);
+  if(actuals.length!==8 || target<=through) throw Error();
+  const series=actuals.map(([d,n,c])=>[d,n,c/100]);
+  const recent=actuals.slice(-4);
+  const avg=j=>recent.reduce((sum,r)=>sum+r[j],0)/4;
+  const match=forecasts.find(([d])=>d===target);
+  const model=match?'FI-006':'FI-001';
+  const [,tickets,cents]=match||[target,Math.round(avg(1)),Math.round(avg(2))];
+  const brief={target,through:match?shift(target,-2):through,tickets,cents,model};
+  if(!days)return brief;
+  const comparable=Object.entries(days).filter(([d])=>new Date(d).getUTCDay()===new Date(target).getUTCDay());
+  const errors=[0,1].map(j=>comparable.map(([,r])=>Math.abs(r.real[j]-r[model][j])));
+  const sales=cents/100, unit=sales/tickets;
+  const mx=v=>'$'+v.toLocaleString('es-MX',{maximumFractionDigits:2});
+  const base='Usamos los cuatro días de la semana más recientes comparables con la fecha prevista.';
+  const simulation='Es un escenario con el ticket medio previsto. No incluye costos.';
+  const questions=[
+    ['¿Cómo se compara la venta?',mx(sales)+' previstos', 'La venta promedio fue de '+mx(avg(2)/100)+'.',base],
+    ['¿Cuántos tickets esperamos?',tickets+' tickets','El promedio reciente fue de '+avg(1)+' tickets.',base],
+    ['¿Cuál sería el ticket medio?',mx(unit),'El promedio reciente fue de '+mx(avg(2)/100/avg(1))+'.','Dividimos las ventas entre los tickets de cada periodo.'],
+    ['¿Cuántos tickets darían $40,000?',Math.ceil(40000/unit)+' tickets','Con un consumo medio de '+mx(unit)+'.',simulation],
+    ['¿Y con 10 tickets más?',mx(sales+10*unit),'La diferencia sería de '+mx(10*unit)+'.',simulation],
+    ['¿Y si cada ticket subiera $10?',mx(sales+10*tickets),'Serían '+mx(10*tickets)+' adicionales.','Se mantiene la cantidad prevista de tickets.']
+  ];
+  return {...brief,series,estimate:[tickets,sales],count:comparable.length,errors,questions};
+}
+module.exports={publish,latest,daily,checked};

@@ -6,12 +6,15 @@ function unpack(encoded,key){
   cipher.setAuthTag(raw.subarray(12,28));
   return JSON.parse(z.gunzipSync(Buffer.concat([cipher.update(raw.subarray(28)),cipher.final()])));
 }
-function report(req,res){
+async function report(req,res){
   res.setHeader('Cache-Control','private, no-store');
   try{
-    const {brief,home,lab}=unpack(require('./intelligence-report.json'),process.env.FUDI_REPORT_KEY);
+    const {lab}=unpack(require('./intelligence-report.json'),process.env.FUDI_REPORT_KEY);
     const view=req.query.view;
-    return res.status(200).json(view==='lab'?lab:view==='home'?home:brief);
+    if(view==='lab')return res.status(200).json(lab);
+    const {daily,latest}=require('./daily-forecast');
+    const day=require('./inventory-domain').today(new Date());
+    return res.status(200).json(daily(await latest(),day,view==='home'?lab.days:null));
   }catch{
     return res.status(503).json({error:'Pronóstico temporalmente no disponible.'});
   }
