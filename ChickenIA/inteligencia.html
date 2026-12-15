@@ -88,10 +88,12 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <script src="/js/forecast-race.js"></script>
 <link rel="stylesheet" href="/css/fudi-portada.css">
 <script src="/js/fudi-portada.js"></script>
+<link rel="stylesheet" href="/css/fudi-questions.css">
+<script src="/js/fudi-questions.js"></script>
 <header><a href="/" aria-label="Volver a ChickenIA"><i class="chef"></i><div>Fudi Intelligence<small>Chicken Chicanito</small></div></a></header>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
 <div class="cover">
- <section class="forecast">
+ <div id="questionsFeed"></div><section class="forecast">
   <div class="fudi"></div>
   <div class="headline">
    <h1>Hoy podrías vender</h1>
@@ -348,7 +350,7 @@ window.onresize=draw
 volume.min=Math.min(50,estimate[0]);volume.max=Math.max(400,estimate[0]*2)
 spend.min=Math.min(80,Math.floor(avg));spend.max=Math.max(280,Math.ceil(avg*1.5))
 render();reset()
-FudiCover.mount(report,mx,label,draw,localDay())
+FudiCover.mount(report,mx,label,draw,localDay()); FudiQuestions.mount(report,mx,label)
  }catch{
  document.querySelector('main').hidden=true
  status.hidden=false

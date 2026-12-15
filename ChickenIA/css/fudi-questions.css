@@ -1,0 +1,23 @@
+#questionsFeed{color:#031c35;line-height:1.12}
+.fq-title{font-size:6.8cqw;font-weight:870;letter-spacing:-.055em;margin:7cqw 2.4cqw 1cqw}
+.fq-title:first-child{margin-top:2cqw}
+.fq-period{font-size:3.55cqw;font-weight:580;letter-spacing:-.015em;color:#536776;margin:0 2.5cqw 3cqw}
+.fq{margin-bottom:2.1cqw;border-radius:5.7cqw;overflow:hidden}
+.fq-0{background:radial-gradient(ellipse at 82% 43%,#007881,transparent 46%),linear-gradient(120deg,#001a32,#003950);color:#fff}
+.fq-1{background:linear-gradient(110deg,#dcfaf8,#a5f5f2)}
+.fq-2{background:linear-gradient(110deg,#ffefdf,#ffd0ab)}
+.fq-3{background:linear-gradient(110deg,#fff8d9,#ffe898)}
+.fq-face{display:flex;flex-direction:column;justify-content:center;position:relative;cursor:pointer;list-style:none;padding:4.6cqw 34% 4.6cqw 4.8cqw;min-height:36cqw;overflow-wrap:anywhere;text-wrap:balance}
+.fq-face::-webkit-details-marker{display:none}
+.fq-face:focus-visible{outline:3px solid currentColor;outline-offset:-6px;border-radius:5.7cqw}
+.fq-question{font-size:4.55cqw;font-weight:730;letter-spacing:-.037em}
+.fq-value{font-size:7.4cqw;letter-spacing:-.055em;line-height:1.04;font-weight:860;margin:1.5cqw 0}
+.fq-value.long{font-size:6.5cqw}
+.fq-line{font-size:4.05cqw;line-height:1.22;font-weight:590;letter-spacing:-.022em;white-space:pre-line}
+.fq-art{position:absolute;right:0;top:50%;transform:translateY(-50%);width:35%;aspect-ratio:1;background:url(/icons/fudi-preguntas.png) no-repeat;background-size:400% 300%}
+.fq-0 .fq-face{padding-right:40%;min-height:43cqw}
+.fq-0 .fq-art{width:41%}
+#questionsFeed .fq:first-of-type strong{font-size:10.7cqw}
+.fq-info{padding:3cqw 4.8cqw 4.8cqw;font-size:4cqw;line-height:1.38;font-weight:520;letter-spacing:-.01em;border-top:1px solid #52637838}
+.fq-info .forecast{background:none;box-shadow:none;border-radius:0;padding:0;margin:0 -3cqw}
+.fq-0 .fq-art{clip-path:inset(0 0 5%)}
