@@ -1,9 +1,30 @@
 'use strict';
+// Decompose at the forecast ticket value, then apply the change in spend to actual orders.
+function fudiTrust(evaluation){
+ const through=Date.parse(evaluation.through)
+ const items=evaluation.recent.filter(r=>r.tickets>0&&r.real?.tickets>0&&r.real.cents>0&&r.cents>0)
+  .map(r=>({...r,age:(through-Date.parse(r.day))/86400000,diff:r.real.cents-r.cents,error:Math.abs(r.real.cents-r.cents)/r.real.cents}))
+  .filter(r=>r.age>=0).sort((a,b)=>a.age-b.age)
+ if(!items.length)return null
+ const last=items[0],orders=last.real.tickets-last.tickets
+ const volume=Math.round(orders*last.cents/last.tickets)
+ const spend=last.diff-volume
+ const comparable=items.filter(r=>r.model==='FI-006'&&r.advance)
+ function windowScore(days,offset=0){
+  const rows=comparable.filter(r=>r.age>=offset&&r.age<offset+days)
+  const actual=rows.reduce((s,r)=>s+r.real.cents,0)
+  return {days,count:rows.length,error:actual?rows.reduce((s,r)=>s+Math.abs(r.diff),0)/actual:null}
+ }
+ const windows=[7,15,30].map(n=>windowScore(n))
+ const previous=windowScore(7,7)
+ const change=windows[0].count===7&&previous.count===7?windows[0].error-previous.error:null
+ return {last,orders,volume,spend,windows,change,points:items.filter(r=>r.age<30).reverse()}
+}
+if(typeof module!=='undefined')module.exports={fudiTrust}
 const FudiQuestions=(()=>{
  function mount(report,mx,label){
   const root=document.getElementById('questionsFeed')
   const {growth:g,menu:m,cost:c,stock:s}=report.insights||{}
-  const last=report.evaluation?.recent?.[0]
   const fmt=n=>n.toLocaleString('es-MX')
   const date=d=>label(d).replaceAll(' de ',' ').replaceAll('.','')
   const period=m?date(m.start)+' al '+date(m.end):'Últimos 28 días cerrados'
@@ -68,10 +89,78 @@ const FudiQuestions=(()=>{
   graph.querySelector('.fudi').hidden=true
   document.getElementById('receipt').hidden=true
   first.prepend(graph)
-  const accuracy='¿Qué tan cerca estuvo Fudi?'
-  if(last)card(accuracy,pct(last.error)+' de error',date(last.day)+' · Previsto '+mx(last.cents/100)+'\nVenta real '+mx(last.real.cents/100),
-   'Poster registró '+mx(Math.abs(last.diff)/100,2)+' '+dir(last.diff)+' que el pronóstico '+last.model+'. El error se mide sobre la venta real.')
-  else card(accuracy)
+  const accuracy='¿Qué tanto puedo confiar en Fudi?'
+  const trust=report.evaluation&&fudiTrust(report.evaluation)
+  if(!trust)card(accuracy,'Falta el primer cierre','Cuando cierre el día, compararé mi pronóstico con Poster.')
+  else{
+   const {last:r,orders:delta,volume,spend,windows,points,change}=trust
+   const money=cents=>mx(cents/100,2)
+   const signed=cents=>(cents>0?'+':cents<0?'−':'')+money(Math.abs(cents))
+   const when=r.day===yesterday?'Ayer':date(r.day)
+   const caption=r.diff?money(Math.abs(r.diff))+' '+dir(r.diff):'Venta exacta'
+   const panel=card(accuracy,caption,when+' vendiste '+money(r.real.cents)+'\nFudi estimó '+money(r.cents),
+    r.diff?'Por cada $100 que vendiste, Fudi calculó '+mx(100*r.cents/r.real.cents,2)+'. La diferencia fue de '+pct(r.error)+' sobre la venta real.':'Fudi acertó el total de ventas. El error fue de 0%.')
+   panel.classList.add('ft')
+   const orderLine=delta?fmt(Math.abs(delta))+(Math.abs(delta)===1?' pedido ':' pedidos ')+dir(delta):'Mismos pedidos'
+   const avgDiff=r.real.cents/r.real.tickets-r.cents/r.tickets
+   const spendLine=Math.abs(avgDiff)<.5?'Gasto similar':money(Math.abs(avgDiff))+' '+dir(avgDiff)+' por pedido'
+   const main=Math.abs(volume)>=Math.abs(spend)?orderLine:spendLine
+   if(!windows[0].count)add(panel,'p','ft-note','Un solo cierre no basta para saber qué tan confiable será el pronóstico de hoy.')
+   const heading=add(panel,'h3','ft-main',main)
+   panel.prepend(heading)
+   const line=(a,b,c)=>{
+    const row=add(panel,'div','ft-row')
+    add(row,'b','',a)
+    add(row,'strong','',signed(b))
+    add(row,'small','',c)
+   }
+   line('Por cantidad de pedidos',volume,'Previstos '+fmt(r.tickets)+' · Reales '+fmt(r.real.tickets))
+   line('Por gasto por pedido',spend,'Previsto '+money(r.cents/r.tickets)+' · Real '+money(r.real.cents/r.real.tickets))
+   add(panel,'p','ft-note','Primero calculamos los pedidos de diferencia al gasto previsto. El resto corresponde al cambio en el gasto promedio.')
+   add(panel,'h3','ft-title','¿Fudi se acerca más?')
+   const chart=add(panel,'div','ft-chart')
+   const peak=Math.max(0.05,...points.map(x=>x.error))
+   const scale=Math.ceil(peak*20)/20
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+   svg.setAttribute('viewBox','0 0 320 118')
+   svg.setAttribute('role','img')
+   svg.setAttribute('aria-label',points.map(x=>date(x.day)+' · '+pct(x.error)+' de error · '+x.model).join(', ')||'Aún sin cierres en este periodo')
+   chart.append(svg)
+   function shape(tag,props,text){
+    const node=document.createElementNS(svg.namespaceURI,tag)
+    for(const [k,v] of Object.entries(props))node.setAttribute(k,v)
+    if(text!=null)node.textContent=text
+    svg.append(node)
+   }
+   const span=Math.max(6,points[0]?.age||0)
+   for(const f of [0,.5,1]){
+    const y=86-68*f
+    shape('line',{x1:48,x2:307,y1:y,y2:y,stroke:'#cde4e6'})
+    shape('text',{x:41,y:y+4,'text-anchor':'end'},+(scale*f*100).toFixed(1)+'%')
+   }
+   let prev
+   for(const x of points){
+    const cx=306-254*x.age/span,cy=86-68*x.error/scale
+    const comparable=x.advance&&x.model==='FI-006'
+    if(prev?.comparable&&comparable&&prev.age===x.age+1)shape('line',{x1:prev.cx,x2:cx,y1:prev.cy,y2:cy,stroke:'#007576','stroke-width':2.5})
+    shape('circle',{cx,cy,r:4.5,fill:comparable?'#007576':'#e26712',stroke:'white','stroke-width':1})
+    prev={cx,cy,age:x.age,comparable}
+   }
+   shape('text',{x:48,y:106},date(day(report.evaluation.through,-span)))
+   shape('text',{x:309,y:106,'text-anchor':'end'},date(report.evaluation.through))
+   add(chart,'p','ft-key','Error por día · Más cerca de cero es mejor.')
+   if(points.some(x=>!x.advance||x.model!=='FI-006'))add(chart,'p','ft-key','Naranja · Modelo anterior o pronóstico del mismo día. Queda fuera de los promedios.')
+   const trend=change===null?'Para comparar necesitamos 14 cierres consecutivos.':Math.abs(change)<.00005?'El error se mantuvo estable.':'El error '+(change<0?'bajó ':'subió ')+(Math.abs(change)*100).toFixed(2)+' puntos frente a la semana anterior.'
+   add(panel,'p','ft-trend',trend)
+   const tiles=add(panel,'div','ft-tiles')
+   for(const w of windows){
+    const tile=add(tiles,'div','')
+    add(tile,'b','',w.days+' días')
+    add(tile,'strong','',w.count===w.days?pct(w.error):w.count+' de '+w.days)
+    add(tile,'small','',w.count===w.days?'de error':'cierres')
+   }
+   add(panel,'p','ft-note','Usamos pronósticos anticipados del modelo actual. Al completar cada periodo, dividimos las diferencias en pesos, sin compensar unas con otras, entre las ventas reales.')
+  }
   const growth='¿Estoy creciendo?',cause='¿Más pedidos o más gasto?',fewer='¿Vendí más con menos pedidos?'
   let comparison,change
   if(g){

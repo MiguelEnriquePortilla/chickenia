@@ -25,3 +25,20 @@
 #questionsFeed .fq:first-of-type .fq-face{min-height:47cqw}
 #questionsFeed .fq:first-of-type .fq-art{clip-path:none;right:2%;width:36%;height:42cqw;aspect-ratio:auto;background:transparent url(/icons/fudi-entero.png) center/contain no-repeat;background-position:center!important}
 
+
+.ft{font-variant-numeric:tabular-nums}
+.ft h3{margin:0 0 2cqw;font-size:5.2cqw;font-weight:830;letter-spacing:-.04em}
+.ft .ft-title{margin-top:5cqw}
+.ft-row{display:grid;grid-template-columns:1fr auto;gap:.45cqw 1cqw;padding:2.3cqw 0;border-top:1px solid #0344562b}
+.ft-row:first-of-type{margin-top:3cqw}
+.ft-row strong{font-weight:840}
+.ft-row small{grid-column:1/-1;font-size:3.75cqw}
+.ft-note,.ft-key{font-size:3.6cqw;line-height:1.35;color:#23485a}
+.ft-note{margin-top:1.5cqw}
+.ft-chart,.ft-tiles>div{background:#ffffffd9;border-radius:3.4cqw;padding:2cqw}
+.ft-chart svg{display:block;width:100%;fill:#23485a;font:600 12px system-ui}
+.ft-key{margin:0 1cqw 1cqw}
+.ft-trend{margin:3cqw 0 2cqw;font-weight:740}
+.ft-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw;text-align:center;font-size:3.6cqw}
+.ft-tiles strong{display:block;font-size:4.4cqw;letter-spacing:-.04em}
+.ft-tiles small{font-size:3.4cqw}
