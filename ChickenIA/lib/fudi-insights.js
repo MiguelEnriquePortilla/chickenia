@@ -14,8 +14,8 @@ function validate({day,kind,result:r},date){
   return r.start===offset(day,-14)&&r.end===offset(day,-1)&&natural(r.matched)&&
    (r.matched?!!w&&label(w.name)&&label(w.unit)&&finite(w.before)&&w.before>0&&finite(w.after)&&w.after>0:w===null);
  }
- const end=offset(day.slice(0,8)+'01',-1);
- return kind==='menu'&&r.end===end&&r.start===end.slice(0,8)+'01'&&
+ const end=offset(day,-1);
+ return kind==='menu'&&r.end===end&&r.start===offset(day,-28)&&
  ['top','low','focus','leader','pair'].every(k=>label(r[k]))&&
  ['tickets','review','units','least','leaderCents','cents','base','both','peak','peakOrders','slot','orders'].every(k=>natural(r[k]))&&
  r.peak<24&&r.slot<24&&r.orders<=r.peakOrders&&r.peakOrders<=r.tickets&&r.base>0&&r.both<=r.base&&r.base<=r.tickets;
@@ -31,8 +31,8 @@ async function save(req,res,key,sql){
  const db=sql();
  await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_insights (kind text PRIMARY KEY, day date NOT NULL, result jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())',[]);
  if(data.kind==='check'){
-  const [row]=await db("SELECT result->>'end' AS last FROM chickenia_fudi_insights WHERE kind='menu'",[]);
-  return res.status(200).json({end:row?.last||null});
+  const [row]=await db("SELECT result->>'end' AS last,result->>'start' AS first FROM chickenia_fudi_insights WHERE kind='menu'",[]);
+  return res.status(200).json({start:row?.first||null,end:row?.last||null});
  }
  await db('INSERT INTO chickenia_fudi_insights(kind,day,result) VALUES ($1,$2,$3::jsonb) ON CONFLICT(kind) DO UPDATE SET day=excluded.day,result=excluded.result,updated=now() WHERE chickenia_fudi_insights.day<=excluded.day',[data.kind,data.day,JSON.stringify(data.result)]);
  return res.status(200).json({ok:true});
@@ -50,7 +50,7 @@ async function load(current){
  try{
   const db=require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
   for(const {kind,day,result:data,updated} of await db('SELECT kind,day::text,result,updated FROM chickenia_fudi_insights',[])){
-   if(['menu','stock','cost'].includes(kind)&&validate({day,kind,result:data},day))result[kind]={...data,day,updated};
+   if(['menu','stock','cost'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
   }
  }catch{console.warn('Fudi aggregates unavailable');}
  return result;

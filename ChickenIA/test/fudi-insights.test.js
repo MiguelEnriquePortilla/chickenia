@@ -32,3 +32,13 @@ test('unsigned and tampered uploads never access storage',async()=>{
  assert.equal(await invoke({insights,signature}),200);
  assert.equal(calls,2);
 });
+
+test('menu rolls one day at a time across year boundaries',()=>{
+ const result={start:'2025-12-05',end:'2026-01-01',top:'A',low:'B',focus:'A',leader:'A',pair:'B',tickets:9,review:0,units:8,least:2,leaderCents:200,cents:200,base:8,both:1,peak:15,peakOrders:5,slot:16,orders:4}
+ const valid=day=>validate({day,kind:'menu',result},day)
+ assert.ok(valid('2026-01-02'))
+ assert.ok(!valid('2026-01-03'))
+ result.start='2025-12-06'
+ result.end='2026-01-02'
+ assert.ok(valid('2026-01-03'))
+})
