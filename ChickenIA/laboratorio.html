@@ -35,6 +35,14 @@ footer{text-align:center;padding:20px;font-size:13px}
 <header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><div><strong>Chicken Chicanito</strong><br><small>Laboratorio de pronósticos</small></div></header>
 <div style="width:min(1120px,93%);margin:0 auto 14px"><a style="color:#00705d;font-weight:600" href="/inteligencia.html">← Volver al inicio</a></div>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
+<div style="padding:18px 24px;background:#e8f6f1"><b>Archivo histórico · 2026</b> <a href="/inteligencia.html#race">Ver la competencia diaria →</a>
+<details><summary style="cursor:pointer;margin-top:12px">¿Qué hace cada modelo?</summary><div id="modelGuide"></div></details></div>
+<script src="/js/forecast-race.js"></script>
+<script>forecastModels.forEach(([name,why,method],i)=>{
+ const row=document.createElement('p')
+ row.textContent='FI-'+String(i+1).padStart(3,'0')+' · '+method+' · '+why
+ document.getElementById('modelGuide').append(row)
+})</script>
 <section class="hero">
 <div class="row"><h1>Lunes 14 de diciembre de 2026</h1><nav aria-label="Indicador"><button id="sales">Ventas</button><button id="tickets">Tickets</button></nav></div>
 <div class="flow">

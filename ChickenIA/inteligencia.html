@@ -72,8 +72,21 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
  #evaluation th,#evaluation td{padding:8px 3px}
  #evaluation th{font-size:12px}
 }
+#race{background:#f2faf8;padding:24px clamp(15px,3vw,38px);border-bottom:1px solid #dae5e7}
+#raceNote,#leader{margin-top:7px;line-height:1.5}
+#race summary{cursor:pointer;color:#006750;font-weight:600;padding:14px 0 3px}
+#race .line{flex-wrap:wrap;margin:16px 0 10px}
+#race select{padding:9px;border-radius:9px;background:white;color:inherit;border:1px solid #b1cdc6;font:inherit;max-width:100%}
+.contender{display:grid;grid-template-columns:1fr auto;gap:6px 12px;background:white;border:1px solid #d5e8e4;border-radius:13px;padding:15px;margin:8px 0}
+#scenarioHint:not(:empty){padding:12px 0;color:#006750}.contender.suggested{box-shadow:inset 4px 0 #008767}.contender.winner{border:2px solid #008767;background:#e4fff2}
+.contender small{display:block;font-size:13px}
+.contender>div:nth-child(2){text-align:right;color:#006452}
+.contender p,.contender>small{grid-column:1/-1;line-height:1.5}
+.contender>small:empty{display:none}
+@media(max-width:550px){.contender{grid-template-columns:1fr 1fr;padding:12px}.contender>div{overflow-wrap:anywhere}}
 </style>
-<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="/laboratorio.html">Laboratorio ↗</a></nav></header>
+<script src="/js/forecast-race.js"></script>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="#race">Modelos ↓</a></nav></header>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
 <section class="hero">
 <div class="line"><h1>Pronóstico diario</h1><div class="tabs"><button id="sales">Ventas</button><button id="tickets">Tickets</button></div></div>
@@ -91,12 +104,24 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <h2 id="evalTitle">Pronóstico vs. venta real</h2>
 <p class="muted" id="evalDate"></p>
 <div id="evalLast"></div>
-<h3>Seguimiento de FI-006</h3>
+<details><summary>¿Qué tan preciso ha sido el pronóstico principal?</summary>
 <p class="muted">Solo cuentan los pronósticos publicados antes de comenzar el día. El error ponderado suma las diferencias absolutas y las divide entre el total real del periodo.</p>
 <div class="scroll"><table><thead><tr><th>Periodo</th><th>Días evaluados</th><th>Error en ventas</th><th>Error en tickets</th></tr></thead><tbody id="evalWindows"></tbody></table></div>
 <p class="muted" id="evalTrial"></p>
 <details id="evalDetails"><summary>Ver cierres de los últimos 90 días</summary>
-<div class="scroll"><table><thead><tr><th>Fecha y modelo</th><th>Previsto</th><th>Real</th><th>Error</th></tr></thead><tbody id="evalRows"></tbody></table></div></details>
+<div class="scroll"><table><thead><tr><th>Fecha y modelo</th><th>Previsto</th><th>Real</th><th>Error</th></tr></thead><tbody id="evalRows"></tbody></table></div></details></details>
+</section>
+<section id="race" hidden>
+<h2>¿Quién se acercó más a la venta?</h2>
+<p id="raceNote"></p><p class="muted" id="leader"></p>
+<details><summary>Ver los 10 pronósticos y cómo se calculan</summary>
+<div class="line"><select id="raceDay" aria-label="Fecha de la competencia"></select><b id="raceActual"></b></div>
+<select id="scenario" aria-label="Qué modelo consultar"><option value="">¿Qué modelo consulto según el caso?</option></select>
+<p id="scenarioHint" class="muted"></p>
+<div id="raceList"></div>
+<p class="muted">Todos usan cierres hasta dos días antes de la fecha prevista. Gana la menor diferencia en pesos. Los empates cuentan para ambos. El error acumulado divide la suma de diferencias absolutas entre la venta real total.</p>
+<a class="lab" href="/laboratorio.html">Abrir prueba histórica de 2026 ↗</a>
+</details>
 </section>
 <section class="ask" aria-labelledby="askTitle">
 <h2 id="askTitle">¿Qué quieres saber de hoy?</h2>
@@ -141,7 +166,7 @@ document.addEventListener('visibilitychange',checkDate)
 const label=(d,options={day:'numeric',month:'short'})=>new Date(d+'T12:00Z').toLocaleDateString('es-MX',{timeZone:'UTC',...options})
 const title=label(target,{dateStyle:'full'})
 document.querySelector('h1').textContent=title[0].toUpperCase()+title.slice(1)
-document.querySelector('.method').textContent=(model==='FI-006'?'FI-006 · XGBoost':'FI-001 · Respaldo con el promedio de los últimos 4 días comparables')+' · Datos hasta el '+label(through,{dateStyle:'long'})
+document.querySelector('.method').textContent=(model==='FI-006'?'Estimación según el calendario y las ventas recientes':'FI-001 · Respaldo con el promedio de los últimos 4 días comparables')+' · Datos hasta el '+label(through,{dateStyle:'long'})
 
 function selectQuestion(index){
  document.querySelectorAll('.query').forEach((row,i)=>{
@@ -185,9 +210,9 @@ function showEvaluation(data){
  const last=data.recent[0]
  $('evalDate').textContent='Cierres de POSTER hasta el '+label(data.through,{dateStyle:'long'})
  if(last){
-   const kind=last.model==='FI-010'?'Modelo combinado anterior':last.advance?'Publicado con anticipación':'Publicado el mismo día · fuera del promedio'
+   const kind=last.model==='FI-010'?'Pronóstico anterior de consenso':last.advance?'Publicado con anticipación':'Publicado el mismo día · fuera del promedio'
    const heading=document.createElement('h3')
-   heading.textContent=label(last.day,{weekday:'long',day:'numeric',month:'long'})+' · '+last.model
+   heading.textContent=label(last.day,{weekday:'long',day:'numeric',month:'long'})
    const line=document.createElement('strong')
    line.textContent=last.diff===0?'La venta coincidió con el pronóstico':cash(Math.abs(last.diff))+(last.diff>0?' por encima':' por debajo')+' de lo previsto · '+pct(last.error)+' de error'
    $('evalLast').append(heading,line)
@@ -212,6 +237,7 @@ function showEvaluation(data){
  $('evaluation').hidden=false
 }
 showEvaluation(report.evaluation)
+renderRace(report.race)
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length, avg=estimate[1]/estimate[0]
 let j=1
 const fmt=v=>j?mx(v):v.toLocaleString('es-MX')
