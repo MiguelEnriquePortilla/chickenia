@@ -1,0 +1,23 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {fudiEconomics}=require('../js/fudi-questions')
+const {growth,validate}=require('../lib/fudi-insights')
+const rows=Array.from({length:56},(_,i)=>[new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),i<28?10:12,i<28?10000:11400])
+const g=growth(rows)
+const amount=(sales,cost)=>({sales,items:sales,cost,missing:0,name:'Item',productSales:sales,productCost:cost})
+const margin={before:amount(280000,100000),now:amount(319200,150000),end:g.now.end}
+test('same weekdays and exact cent decomposition when spend falls',()=>{
+ const r=fudiEconomics(g,margin)
+ assert.equal(r.volume,56000)
+ assert.equal(r.spend,-16800)
+ assert.equal(r.volume+r.spend,r.sales)
+ assert.equal(r.opportunities.length,7)
+ assert.equal(r.opportunities[0].potential,2400)
+ assert.equal(r.gross,-10800)
+})
+test('no margin claim on missing, unmatched, outdated or implausible costs',()=>{
+ for(const m of [null,{...margin,end:'2025-01-01'},...['sales','missing','items','productCost'].map(k=>({...margin,now:{...margin.now,[k]:999999}}))])
+  assert.equal(fudiEconomics(g,m).gross,null)
+ assert.ok(validate({kind:'margin',day:'2026-02-26',result:margin},'2026-02-26'))
+ assert.ok(!validate({kind:'margin',day:'2026-02-27',result:margin},'2026-02-27'))
+})

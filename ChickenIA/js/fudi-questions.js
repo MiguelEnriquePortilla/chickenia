@@ -20,7 +20,18 @@ function fudiTrust(evaluation){
  const change=windows[0].count===7&&previous.count===7?windows[0].error-previous.error:null
  return {last,orders,volume,spend,windows,change,points:items.filter(r=>r.age<30).reverse()}
 }
-if(typeof module!=='undefined')module.exports={fudiTrust}
+function fudiEconomics(g,margin){
+ const {before:b,now:n}=g
+ const sales=n.cents-b.cents,orders=n.orders-b.orders
+ const volume=Math.round(orders*b.cents/b.orders),spend=sales-volume
+ const opportunities=(g.weekdays||[]).filter(w=>w.potential>0&&w.now.orders>=w.before.orders)
+  .sort((x,y)=>y.potential-x.potential)
+ const valid=margin&&margin.end===n.end&&margin.now.sales===n.cents&&margin.before.sales===b.cents
+ const flagged=valid?[margin.now,margin.before].find(p=>p.cost>p.items||p.productCost>2*p.productSales||p.missing||p.items!==p.sales):null
+ const gross=valid&&!flagged?sales-(margin.now.cost-margin.before.cost):null
+ return {sales,orders,volume,spend,opportunities,valid,flagged,gross}
+}
+if(typeof module!=='undefined')module.exports={fudiTrust,fudiEconomics}
 const FudiQuestions=(()=>{
  function mount(report,mx,label){
   const root=document.getElementById('questionsFeed')
@@ -61,7 +72,7 @@ const FudiQuestions=(()=>{
   }
   title('Así va tu negocio',label(report.target,{dateStyle:'long'})+' · Toca cada tarjeta para ver más')
   const yesterday=day(report.target,-1)
-  const pending=[['ventas',g?.now.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
+  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
   if(pending.length)add(root,'p','fq-period','Pendiente de actualizar · '+pending.map(([k,d])=>k+(d?' ('+date(d)+')':'')).join(', '))
   if(pending.length){
    const sheet=document.getElementById('sheet')
@@ -73,7 +84,7 @@ const FudiQuestions=(()=>{
      const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
      if(!response.ok)return
      const fresh=await response.json()
-     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.menu?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
+     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
      if(!sheet.open&&!document.hidden&&cuts(fresh)!==cuts(report))location.reload()
     }catch{/* Keep the dated report while offline. */}
    }
@@ -161,19 +172,74 @@ const FudiQuestions=(()=>{
    }
    add(panel,'p','ft-note','Usamos pronósticos anticipados del modelo actual. Al completar cada periodo, dividimos las diferencias en pesos, sin compensar unas con otras, entre las ventas reales.')
   }
-  const growth='¿Estoy creciendo?',cause='¿Más pedidos o más gasto?',fewer='¿Vendí más con menos pedidos?'
+  const growth='¿Estoy creciendo?',profit='¿Estoy vendiendo más o también estoy ganando más?',fewer='¿Vendí más con menos pedidos?'
   let comparison,change
   if(g){
    const {before:b,now:n}=g
-   const ratio=n.cents/b.cents-1
-   const delta=n.orders-b.orders,avg=n.cents/n.orders-b.cents/b.orders
-   comparison=date(n.start)+' al '+date(n.end)+' contra '+date(b.start)+' al '+date(b.end)+'. Poster · Dos periodos de 28 días cerrados.'
+   const margin=report.insights.margin
+   const {sales:gap,orders:delta,volume,spend,opportunities,valid,flagged,gross}=fudiEconomics(g,margin)
+   const cash=c=>mx(c/100,2)
+   const signed=c=>(c<0?'−':c>0?'+':'')+cash(Math.abs(c))
+   const ratio=gap/b.cents
+   comparison=date(n.start)+' al '+date(n.end)+' contra '+date(b.start)+' al '+date(b.end)+' · Poster'
    change=delta?fmt(Math.abs(delta))+' pedidos '+dir(delta):'Mismos pedidos'
-   card(growth,ratio?pct(ratio)+' '+dir(ratio):'Sin cambio',mx(n.cents/100)+' en 28 días\nAntes '+mx(b.cents/100),comparison)
-   card(cause,delta>0&&avg>0?'Los dos':delta>0?'Más pedidos':avg>0?'Más por pedido':'Ninguno',
-    change+'\n'+(avg?mx(Math.abs(avg)/100,2)+' '+dir(avg)+' por pedido':'Mismo gasto por pedido'),
-    'Cada pedido pasó de '+mx(b.cents/b.orders/100,2)+' a '+mx(n.cents/n.orders/100,2)+'. '+comparison)
-  }else{card(growth);card(cause)}
+   const stats=card(growth,gap?mx(Math.abs(gap)/100)+' '+dir(gap):'Sin cambio',
+    (ratio?pct(ratio)+' '+dir(ratio)+' en ventas':'Misma venta')+'\n'+mx(n.cents/100)+' en 28 días',comparison)
+   stats.classList.add('fe')
+   add(stats,'h3','','¿De dónde viene el cambio?')
+   const chart=add(stats,'div','fe-chart')
+   const total=Math.abs(volume)+Math.abs(spend)
+   const share=total?Math.round(100*Math.abs(volume)/total):0
+   const split=total&&volume*spend>=0
+   if(split){
+    const ring=add(chart,'i','fe-ring')
+    ring.setAttribute('aria-hidden','true')
+    ring.style.setProperty('--share',share+'%')
+   }else chart.classList.add('fe-bars')
+   const legend=add(chart,'div','fe-legend')
+   for(const [key,amount,part] of [['Pedidos',volume,share],['Gasto por pedido',spend,100-share]]){
+    const line=add(legend,'div','fe-entry')
+    add(line,'span','',(split?part+'% · ':'')+key)
+    add(line,'strong','',signed(amount))
+    if(!split&&total){
+     const bar=add(line,'i','fe-bar')
+     bar.style.width=100*Math.abs(amount)/Math.max(Math.abs(volume),Math.abs(spend))+'%'
+    }
+   }
+   const details=add(stats,'div','fe-table')
+   for(const row of [['','Antes','Ahora'],['Ventas',cash(b.cents),cash(n.cents)],['Pedidos',fmt(b.orders),fmt(n.orders)],['Por pedido',cash(b.cents/b.orders),cash(n.cents/n.orders)]]){
+    for(const text of row)add(details,'span','',text)
+   }
+   add(stats,'p','fe-note','Calculamos el cambio en pedidos al gasto promedio anterior. El resto viene del cambio en el gasto por pedido.')
+   for(const w of opportunities.slice(0,2)){
+    const dayName=label(w.now.end,{weekday:'long'}),weekday=dayName.endsWith('s')?dayName:dayName+'s'
+    const box=add(stats,'div','fe-box')
+    add(box,'b','','Oportunidad · '+weekday)
+    add(box,'strong','',cash(w.potential)+' de venta posible')
+    add(box,'p','','En cuatro '+weekday+', los pedidos pasaron de '+fmt(w.before.orders)+' a '+fmt(w.now.orders)+'. El gasto por pedido bajó de '+cash(w.before.cents/w.before.orders)+' a '+cash(w.now.cents/w.now.orders)+'.')
+    add(box,'p','','Si mantienes '+fmt(w.now.orders)+' pedidos y recuperas el promedio anterior, esa sería la venta extra. '+(w===opportunities[0]?'Prueba ofrecer una guarnición y mide cuánto deja después de su costo.':'Revisa qué extras se vendían antes y cuáles dejaron de pedir.'))
+   }
+   const result=card(profit,gross===null?(valid?'Revisa costos':'Faltan costos'):gross?mx(Math.abs(gross)/100)+' '+dir(gross):'Sin cambio',
+    (gap?'Ventas '+pct(ratio)+' '+dir(ratio):'Ventas iguales')+'\n'+(gross===null?'Ganancia por confirmar':'Tras el costo de producto'),comparison)
+   result.classList.add('fe')
+   if(gap>0)add(result,'h3','',cash(gap)+' más en ventas')
+   if(!valid)add(result,'p','fe-box','Falta un corte de costos que coincida con las ventas de ambos periodos.')
+   else if(flagged){
+    const box=add(result,'div','fe-box')
+    add(box,'b','',flagged===margin.now?'Últimos 28 días':'Periodo anterior')
+    if(flagged.productCost>2*flagged.productSales){
+     add(box,'strong','',name(flagged.name))
+     add(box,'p','','Poster registra '+cash(flagged.productSales)+' en ventas. El costo que se deduce de su reporte es '+cash(flagged.productCost)+'.')
+     add(box,'p','','Revisa la receta, las unidades y el costo de los ingredientes en Poster antes de tomar esta cifra como pérdida.')
+    }else add(box,'p','',flagged.missing?'Hay productos vendidos sin costo positivo registrado. Revisa sus recetas en Poster.':flagged.items!==flagged.sales?'El desglose de productos no coincide con la venta total. Revisa los cargos y ajustes en Poster.':'Los costos registrados superan las ventas. Verifica las unidades y recetas en Poster.')
+   }else{
+    add(result,'h3','','Después de pagar el producto')
+    add(result,'p','','Antes quedaban '+cash(b.cents-margin.before.cost)+'. Ahora quedan '+cash(n.cents-margin.now.cost)+'.')
+   }
+   add(result,'h3','','¿Qué tendría que pasar para ganar más?')
+   add(result,'p','',gap>0?'Si tus costos y gastos juntos subieron menos de '+cash(gap)+', ganaste más. Si subieron justo eso, quedaste igual.':gap<0?'Tendrías que haber reducido tus costos y gastos en más de '+cash(-gap)+'.':'Con las mismas ventas, ganarías más si bajaron tus costos y gastos.')
+   add(result,'p','fe-note','Para confirmar la ganancia neta hay que conciliar también nómina, renta, comisiones, impuestos y demás gastos de ambos periodos.')
+  }else{card(growth);card(profit)}
   title('Lo que pide tu gente',period+' · Poster')
   const menuQs=['¿Qué vendo más?','¿Qué vendo menos?','¿Qué se compra junto?','¿Qué paquete probaría Fudi?']
   if(m){
