@@ -1,0 +1,46 @@
+[hidden]{display:none!important}
+body{background:#fff;color:#041b33;font-family:system-ui,sans-serif}
+header,main{width:100%;max-width:510px;container-type:inline-size;border-radius:0;box-shadow:none;padding:0;height:auto;min-height:0}
+header a{height:16.3cqw;padding-left:3.9cqw;gap:2.1cqw;font-size:6.25cqw;line-height:1.1;font-weight:850;letter-spacing:-.05em}
+header small{display:block;color:#535f6c;font-size:4cqw;font-weight:600;letter-spacing:-.03em}
+.chef,.fudi,.choices button{background-image:url(/icons/fudi-portada.png);background-repeat:no-repeat}
+.chef{width:11.8cqw;height:13.3cqw;background-size:852% auto;background-position:4.3% 1%}
+.cover{padding:0 1.4cqw max(6cqw,env(safe-area-inset-bottom));font-weight:750;letter-spacing:-.04em}
+.forecast{background:radial-gradient(ellipse at 73% 35%,#006572,transparent 43%),#001d34;color:white;position:relative;overflow:hidden;border-radius:6.5cqw;padding:0 1.85cqw 3cqw;box-shadow:0 2px 5px #00274228}
+.fudi{position:absolute;right:0;top:0;width:47.54cqw;aspect-ratio:405/466;background-size:210.37% auto;background-position:97.32% 10.145%;clip-path:polygon(11% 0,100% 0,100% 100%,0 100%,0 31%,11% 31%);mask-image:linear-gradient(to right,transparent,#000 12%),linear-gradient(#000 96%,transparent);mask-composite:intersect}
+.headline{position:relative;height:54cqw;padding:9.4cqw 0 0 3cqw;font-size:4.25cqw;line-height:1.36;white-space:nowrap}
+.headline h1,.forecast h2,.cover>h2{font-weight:820;letter-spacing:-.046em}
+.headline h1{font-size:5.1cqw}
+#forecastSales{display:block;font-size:11.8cqw;letter-spacing:-.065em;margin:1cqw 0 .8cqw -.6cqw;font-weight:850}
+#forecastOrders{display:block;font-size:5.55cqw}
+#perOrder{font-size:4.8cqw}
+.forecast h2{font-size:4.85cqw;padding-left:3.2cqw}
+#trend svg{display:block;width:100%;height:auto}
+#receipt{background:#fff1d8;color:#071c34;text-align:center;font-size:4.48cqw;font-weight:820;line-height:1.2;padding:3cqw 1cqw 4.8cqw;letter-spacing:-.04em;mask:radial-gradient(circle at 50% 100%,transparent 1.22cqw,#000 1.32cqw) center bottom/4.8cqw 100% repeat-x}
+.cover>h2{font-size:5.95cqw;margin:3.5cqw 1.4cqw 3cqw}
+.choices{display:grid;grid-template-columns:276fr 260fr 278fr;gap:1cqw}
+.choices button{height:43.43cqw;padding:0;border-radius:4cqw;background-size:308.7% auto;background-position:1.91% 76.22%}
+.choices button:nth-child(2){background-size:327.69% auto;background-position:50.17% 76.22%}
+.choices button:last-child{background-size:306.47% auto;background-position:98.25% 76.22%}
+.cover button:active{transform:scale(.98)}
+.compare,.talk{display:block;position:relative;width:98%;margin:auto;text-align:center;letter-spacing:-.045em;font-weight:820;padding:0}
+.compare{font-size:5cqw;height:21cqw;padding-bottom:2cqw}
+.compare:after{content:"";position:absolute;bottom:3cqw;left:25%;width:50%;height:3cqw;border-top:1.15cqw solid #ff7900;border-radius:50%;transform:rotate(-1deg)}
+.talk{border-radius:9cqw;background:linear-gradient(175deg,#00969a,#003d48);color:white;font-size:6cqw;height:14.2cqw;box-shadow:0 1.5cqw 2cqw #003b482a}
+footer{font-size:12px;padding:10px;text-align:center}
+body:has(dialog[open]){overflow:hidden}
+#sheet{border:0;padding:0;width:min(100%,1100px);max-width:100%;max-height:96dvh;border-radius:20px;color:inherit;overscroll-behavior:contain}
+#sheet::backdrop{background:#001a31ad}
+.bar{position:sticky;top:0;z-index:3;background:white;display:flex;justify-content:space-between;align-items:center;padding:6px 15px;min-height:54px}
+#closeSheet{background:#004855;color:white;border-radius:25px}
+#sheet .lower{grid-template-columns:100%}
+#sheet article{padding:0}
+#sheet #basicPrice,#sheet #extras{padding:20px}
+#sheet input[type=number]{font:inherit;font-size:16px;padding:9px;width:100%;border:1px solid #aabbbc;border-radius:10px}
+#sheet iframe{width:100%;height:calc(96dvh - 54px);display:block;border:0}
+#sheet summary{list-style:none;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#sheet summary::-webkit-details-marker{display:none}
+#sheet .ask a{margin-top:22px}
+#sheet .query button:after{display:none}
+
+.fudi:before{content:"";position:absolute;inset:0 0 69% 0;background:linear-gradient(90deg,#001d34 11%,transparent 27%)}

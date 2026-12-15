@@ -2,7 +2,7 @@
 (()=>{
   const card=document.querySelector('#fudi-card');
   const line=card.querySelector('b'),note=card.querySelector('small');
-  function clear(){line.textContent='Pronósticos y escenarios';note.textContent='Explorar inteligencia →';}
+  function clear(){line.textContent='Pronósticos y escenarios';note.textContent='Explorar inteligencia';}
   async function refresh(){
     clear();
     try{
@@ -13,7 +13,7 @@
       const date=new Date(target+'T12:00:00Z').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
       if(today!==target)return;
       line.textContent='$'+Math.round(cents/100).toLocaleString('es-MX')+' · '+tickets+' tickets';
-      note.textContent=(model==='FI-001'?'Estimado de respaldo':today>target?'Pronóstico histórico':'Pronóstico')+' · '+date+' →';
+      note.textContent=(model==='FI-001'?'Estimado de respaldo':today>target?'Pronóstico histórico':'Pronóstico')+' · '+date;
     }catch{clear();}
   }
   let last=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Mexico_City'});

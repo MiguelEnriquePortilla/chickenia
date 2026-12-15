@@ -41,7 +41,7 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 #questions{position:relative;margin-top:17px;min-height:290px}
 .query{width:49%;border-bottom:1px solid #dfebeb}
 .query button{width:100%;text-align:left;padding:12px 13px;line-height:1.4;justify-content:space-between}
-.query button:after{content:'›';font-size:21px;line-height:1}
+.query button:after{content:'';font-size:21px;line-height:1}
 .query button[aria-expanded=true]{color:#006750;background:#dff5ed}
 .answer{position:absolute;inset:0 0 0 52%;background:linear-gradient(130deg,#edfaf6,#edf4fa);border-radius:16px;padding:24px;overflow:auto}
 .answer h3{font-size:24px;letter-spacing:-.6px;line-height:1.22;margin:0 0 12px;color:#08584f}
@@ -86,8 +86,54 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 @media(max-width:550px){.contender{grid-template-columns:1fr 1fr;padding:12px}.contender>div{overflow-wrap:anywhere}}
 </style>
 <script src="/js/forecast-race.js"></script>
-<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="#race">Modelos ↓</a></nav></header>
+<link rel="stylesheet" href="/css/fudi-portada.css">
+<script src="/js/fudi-portada.js"></script>
+<header><a href="/" aria-label="Volver a ChickenIA"><i class="chef"></i><div>Fudi Intelligence<small>Chicken Chicanito</small></div></a></header>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
+<div class="cover">
+ <section class="forecast">
+  <div class="fudi"></div>
+  <div class="headline">
+   <h1>Hoy podrías vender</h1>
+   <strong id="forecastSales"></strong>
+   <b id="forecastOrders"></b>
+   <div><b id="perOrder"></b> por pedido</div>
+  </div>
+  <h2 id="weekTitle"></h2>
+  <div id="trend"></div>
+  <div id="receipt"></div>
+ </section>
+ <h2>¿Qué pasaría si…?</h2>
+ <div class="choices">
+  <button data-panel="prices" aria-label="Subo precios"></button>
+  <button data-panel="more" aria-label="Vendo más"></button>
+  <button data-panel="extras" aria-label="Ofrezco extras"></button>
+ </div>
+ <button class="compare" data-panel="compare">Comparar pronóstico y venta real</button>
+ <button class="talk" data-panel="talk">Hablar con Fudi</button>
+</div>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+ <div class="bar"><b id="sheetTitle"></b><button id="closeSheet">Cerrar</button></div>
+ <div id="prices" hidden>
+  <article id="basicPrice">
+   <h2>¿Y si cambio el precio?</h2>
+   <p>Prueba con un producto. Nada cambia en caja.</p>
+   <label>Precio actual<input id="oldPrice" type="number" min="1" value="189"></label>
+   <label>Nuevo precio<input id="newPrice" type="number" min="1" value="199"></label>
+   <label>Cuántos vendo<input id="pieces" type="number" min="1" value="100"></label>
+   <div class="result" role="status" id="priceResult"></div>
+   <p>Para comparar los paquetes de noviembre, abre la portada con el QR privado.</p>
+  </article>
+ </div>
+ <article hidden id="extras">
+  <h2>¿Cuánto me deja una guarnición?</h2>
+  <p>Ejemplo para hoy. Ajusta los números.</p>
+  <label>Precio<input id="extraPrice" type="number" min="0" value="35"></label>
+  <label>Costo por pieza<input id="extraCost" type="number" min="0" value="15"></label>
+  <label>Pedidos con extra<input type="range" id="quantity" min="0"><output id="extraCount"></output></label>
+  <div class="result" role="status" id="extraResult"></div>
+ </article>
+ <div id="compare" hidden>
 <section class="hero">
 <div class="line"><h1>Pronóstico diario</h1><div class="tabs"><button id="sales">Ventas</button><button id="tickets">Tickets</button></div></div>
 <div class="grid">
@@ -120,12 +166,8 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <p id="scenarioHint" class="muted"></p>
 <div id="raceList"></div>
 <p class="muted">Todos usan cierres hasta dos días antes de la fecha prevista. Gana la menor diferencia en pesos. Los empates cuentan para ambos. El error acumulado divide la suma de diferencias absolutas entre la venta real total.</p>
-<a class="lab" href="/laboratorio.html">Abrir prueba histórica de 2026 ↗</a>
+<a class="lab" href="/laboratorio.html">Abrir prueba histórica de 2026</a>
 </details>
-</section>
-<section class="ask" aria-labelledby="askTitle">
-<h2 id="askTitle">¿Qué quieres saber de hoy?</h2>
-<div id="questions"></div>
 </section>
 <section class="lower">
 <article>
@@ -133,16 +175,21 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <div id="mae"></div><small id="sample"></small>
 <div id="dots"></div>
 <p class="muted" id="history"></p>
-<a class="lab" href="/laboratorio.html">Histórico de los 10 modelos →</a>
-</article>
+<a class="lab" href="/laboratorio.html">Histórico de los 10 modelos</a>
+</article></section></div>
+<section class="ask" id="talk" hidden aria-labelledby="askTitle">
+<h2 id="askTitle">¿Qué quieres saber de hoy?</h2>
+<div id="questions"></div>
+<a class="lab" href="/preguntale.html">Preguntar a ChickenIA sobre la operación</a></section>
+<section id="more" class="lower" hidden>
 <article>
 <div class="line"><h2>Simula tu venta</h2><button id="reset">Restablecer</button></div>
-<p class="muted">Prueba otro volumen de tickets o consumo promedio. El pronóstico de arriba se conserva.</p>
+<p class="muted">Prueba otro volumen de tickets o consumo promedio. El pronóstico se conserva.</p>
 <label>Tickets<input type="range" id="volume" min="50" max="400"><output id="n"></output></label>
 <label>Ticket medio<input type="range" id="spend" min="80" max="280" step=".01"><output id="unit"></output></label>
 <div class="result" aria-live="polite"><div>Venta simulada<b id="total"></b></div><span id="diff"></span></div>
 </article>
-</section>
+</section></dialog>
 </main>
 <footer>Chicken Chicanito · Informe privado · MXN · Errores históricos hasta el 30 nov de 2026</footer>
 <script>
@@ -150,7 +197,7 @@ async function openReport(){
  const status=document.getElementById('loading')
  try{
  const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
- if(response.status===401){location.replace('/inventario.html?next='+encodeURIComponent(location.pathname));return}
+ if(response.status===401){FudiCover.login();location.replace('/inventario.html?next='+encodeURIComponent(location.pathname));return}
  if(!response.ok)throw Error()
  const report=await response.json()
  status.hidden=true
@@ -165,7 +212,7 @@ setInterval(checkDate,60000)
 document.addEventListener('visibilitychange',checkDate)
 const label=(d,options={day:'numeric',month:'short'})=>new Date(d+'T12:00Z').toLocaleDateString('es-MX',{timeZone:'UTC',...options})
 const title=label(target,{dateStyle:'full'})
-document.querySelector('h1').textContent=title[0].toUpperCase()+title.slice(1)
+document.querySelector('.hero h1').textContent=title[0].toUpperCase()+title.slice(1)
 document.querySelector('.method').textContent=(model==='FI-006'?'Estimación según el calendario y las ventas recientes':'FI-001 · Respaldo con el promedio de los últimos 4 días comparables')+' · Datos hasta el '+label(through,{dateStyle:'long'})
 
 function selectQuestion(index){
@@ -298,12 +345,26 @@ volume.oninput=spend.oninput=simulate
 $('sales').onclick=()=>{j=1;render()}
 $('tickets').onclick=()=>{j=0;render()}
 window.onresize=draw
+volume.min=Math.min(50,estimate[0]);volume.max=Math.max(400,estimate[0]*2)
+spend.min=Math.min(80,Math.floor(avg));spend.max=Math.max(280,Math.ceil(avg*1.5))
 render();reset()
+FudiCover.mount(report,mx,label,draw,localDay())
  }catch{
  document.querySelector('main').hidden=true
  status.hidden=false
  status.textContent='No se pudo abrir el informe. Vuelve a intentarlo.'
  }
 }
-openReport()
+// Offline private price study. Never load the local report in a hosted session.
+if(location.protocol==='file:' && location.hash==='#simulador'){
+ const frame=document.createElement('iframe')
+ frame.setAttribute('sandbox','allow-scripts')
+ frame.title='Fudi Simulator'
+ frame.src='./.local/simulador.html'
+ frame.style='width:100%;height:100dvh;border:0;display:block'
+ document.body.style.margin='0'
+ document.body.replaceChildren(frame)
+}else{
+ openReport()
+}
 </script></html>
