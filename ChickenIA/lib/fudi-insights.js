@@ -8,6 +8,8 @@ const finite=Number.isFinite;
 function validate({day,kind,result:r},date){
  if(day!==date||!r||typeof r!=='object')return false;
  if(kind==='check')return true;
+ if(kind==='margin')return r.end===offset(day,-1)&&[r.now,r.before].every(p=>p&&label(p.name)&&p.sales>0&&
+  ['sales','items','cost','missing','productSales','productCost'].every(k=>natural(p[k]))&&p.productSales<=p.items&&p.productCost<=p.cost);
  if(kind==='stock')return natural(r.count)&&label(r.name)&&finite(r.qty)&&label(r.unit)&&(r.count?r.qty<0:r.qty===0);
  if(kind==='cost'){
   const w=r.winner;
@@ -43,14 +45,20 @@ function growth(rows){
  function period(part){
   return {start:part[0][0],end:part.at(-1)[0],orders:part.reduce((s,r)=>s+r[1],0),cents:part.reduce((s,r)=>s+r[2],0)};
  }
- return {before:period(recent.slice(0,28)),now:period(recent.slice(28))};
+ const before=recent.slice(0,28),now=recent.slice(28);
+ const weekdays=Array.from({length:7},(_,day)=>{
+  const select=rows=>period(rows.filter(([d])=>new Date(d).getUTCDay()===day));
+  const b=select(before),n=select(now);
+  return {day,before:b,now:n,potential:Math.round(b.cents*n.orders/b.orders)-n.cents};
+ });
+ return {before:period(before),now:period(now),weekdays};
 }
 async function load(current){
  const result={growth:growth(current.rows)};
  try{
   const db=require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
   for(const {kind,day,result:data,updated} of await db('SELECT kind,day::text,result,updated FROM chickenia_fudi_insights',[])){
-   if(['menu','stock','cost'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
+   if(['menu','stock','cost','margin'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
   }
  }catch{console.warn('Fudi aggregates unavailable');}
  return result;
