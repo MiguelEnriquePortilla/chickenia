@@ -21,3 +21,7 @@
 .fq-info{padding:3cqw 4.8cqw 4.8cqw;font-size:4cqw;line-height:1.38;font-weight:520;letter-spacing:-.01em;border-top:1px solid #52637838}
 .fq-info .forecast{background:none;box-shadow:none;border-radius:0;padding:0;margin:0 -3cqw}
 .fq-0 .fq-art{clip-path:inset(0 0 5%)}
+
+#questionsFeed .fq:first-of-type .fq-face{min-height:47cqw}
+#questionsFeed .fq:first-of-type .fq-art{clip-path:none;right:2%;width:36%;height:42cqw;aspect-ratio:auto;background:transparent url(/icons/fudi-entero.png) center/contain no-repeat;background-position:center!important}
+
