@@ -1,0 +1,58 @@
+'use strict';
+const crypto=require('node:crypto');
+const {today}=require('./inventory-domain');
+const offset=(iso,n)=>new Date(Date.parse(iso)+n*86400000).toISOString().slice(0,10);
+const natural=n=>Number.isSafeInteger(n)&&n>=0;
+const label=v=>typeof v==='string'&&v.length<=160;
+const finite=Number.isFinite;
+function validate({day,kind,result:r},date){
+ if(day!==date||!r||typeof r!=='object')return false;
+ if(kind==='check')return true;
+ if(kind==='stock')return natural(r.count)&&label(r.name)&&finite(r.qty)&&label(r.unit)&&(r.count?r.qty<0:r.qty===0);
+ if(kind==='cost'){
+  const w=r.winner;
+  return r.start===offset(day,-14)&&r.end===offset(day,-1)&&natural(r.matched)&&
+   (r.matched?!!w&&label(w.name)&&label(w.unit)&&finite(w.before)&&w.before>0&&finite(w.after)&&w.after>0:w===null);
+ }
+ const end=offset(day.slice(0,8)+'01',-1);
+ return kind==='menu'&&r.end===end&&r.start===end.slice(0,8)+'01'&&
+ ['top','low','focus','leader','pair'].every(k=>label(r[k]))&&
+ ['tickets','review','units','least','leaderCents','cents','base','both','peak','peakOrders','slot','orders'].every(k=>natural(r[k]))&&
+ r.peak<24&&r.slot<24&&r.orders<=r.peakOrders&&r.peakOrders<=r.tickets&&r.base>0&&r.both<=r.base&&r.base<=r.tickets;
+}
+async function save(req,res,key,sql){
+ let data;
+ try{
+  const {insights,signature}=req.body;
+  if(typeof insights!=='string'||insights.length>4096||!crypto.verify(null,Buffer.from('insights:'+insights),key,Buffer.from(signature,'base64')))throw Error();
+  data=JSON.parse(insights);
+  if(!validate(data,today(new Date())))throw Error();
+ }catch{return res.status(403).json({error:'Invalid insight'});}
+ const db=sql();
+ await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_insights (kind text PRIMARY KEY, day date NOT NULL, result jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())',[]);
+ if(data.kind==='check'){
+  const [row]=await db("SELECT result->>'end' AS last FROM chickenia_fudi_insights WHERE kind='menu'",[]);
+  return res.status(200).json({end:row?.last||null});
+ }
+ await db('INSERT INTO chickenia_fudi_insights(kind,day,result) VALUES ($1,$2,$3::jsonb) ON CONFLICT(kind) DO UPDATE SET day=excluded.day,result=excluded.result,updated=now() WHERE chickenia_fudi_insights.day<=excluded.day',[data.kind,data.day,JSON.stringify(data.result)]);
+ return res.status(200).json({ok:true});
+}
+function growth(rows){
+ const recent=rows.slice(-56);
+ if(recent.length!==56||recent.some(([d,n,c],i)=>d!==offset(recent[0][0],i)||!natural(n)||!n||!natural(c)||!c))return null;
+ function period(part){
+  return {start:part[0][0],end:part.at(-1)[0],orders:part.reduce((s,r)=>s+r[1],0),cents:part.reduce((s,r)=>s+r[2],0)};
+ }
+ return {before:period(recent.slice(0,28)),now:period(recent.slice(28))};
+}
+async function load(current){
+ const result={growth:growth(current.rows)};
+ try{
+  const db=require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
+  for(const {kind,day,result:data,updated} of await db('SELECT kind,day::text,result,updated FROM chickenia_fudi_insights',[])){
+   if(['menu','stock','cost'].includes(kind)&&validate({day,kind,result:data},day))result[kind]={...data,day,updated};
+  }
+ }catch{console.warn('Fudi aggregates unavailable');}
+ return result;
+}
+module.exports={validate,save,load,growth};

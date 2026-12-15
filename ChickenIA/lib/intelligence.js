@@ -20,7 +20,7 @@ async function report(req,res){
     const current=packets.at(-1).packet;
     const {evaluate,summary}=require('./forecast-evaluation');
     const evaluation=summary(evaluate(packets,lab.f,current.through),current.through);
-    return res.status(200).json({...daily(current,day,lab.days),evaluation,race});
+    return res.status(200).json({...daily(current,day,lab.days),evaluation,race,insights:await require('./fudi-insights').load(current)});
   }catch{
     return res.status(503).json({error:'Pronóstico temporalmente no disponible.'});
   }

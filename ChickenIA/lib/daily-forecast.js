@@ -22,6 +22,7 @@ async function history(db=sql()){
   return db("SELECT packet, issued AS stamp FROM chickenia_fudi_daily ORDER BY issued, cut",[]);
 }
 async function publish(req,res){
+  if(req.body?.insights)return require('./fudi-insights').save(req,res,key,sql);
   if(req.body?.race){
     const {race,signature}=req.body;
     if(typeof race!=='string'||typeof signature!=='string'||
