@@ -42,3 +42,15 @@ test('menu rolls one day at a time across year boundaries',()=>{
  result.end='2026-01-02'
  assert.ok(valid('2026-01-03'))
 })
+
+test('menu rankings require adjacent four-week periods, positive comparable growth and separate cut counts',()=>{
+ const day='2026-01-01'
+ const result={start:'2025-12-04',previous:'2025-11-06',end:'2025-12-31',items:200,previousItems:100,total:200,
+  units:[{name:'A',n:2}],sales:[{name:'A',n:200}],gains:[{name:'A',was:100,n:200}],cuts:[{name:'A',n:2,was:0}],breast:[]}
+ const ok=patch=>validate({day,kind:'ranking',result:{...result,...patch}},day)
+ assert.ok(ok({}))
+ assert.ok(!ok({end:day}))
+ assert.ok(!ok({gains:[{name:'A',n:200,was:0}]}))
+ assert.ok(!ok({units:Array(6).fill(result.units[0])}))
+ assert.ok(!ok({cuts:[{name:'A',n:-1,was:0}]}))
+})

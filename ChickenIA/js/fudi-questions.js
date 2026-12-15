@@ -35,7 +35,7 @@ if(typeof module!=='undefined')module.exports={fudiTrust,fudiEconomics}
 const FudiQuestions=(()=>{
  function mount(report,mx,label){
   const root=document.getElementById('questionsFeed')
-  const {growth:g,menu:m,cost:c,stock:s}=report.insights||{}
+  const {ranking:rank,growth:g,menu:m,cost:c,stock:s}=report.insights||{}
   const fmt=n=>n.toLocaleString('es-MX')
   const date=d=>label(d).replaceAll(' de ',' ').replaceAll('.','')
   const period=m?date(m.start)+' al '+date(m.end):'Últimos 28 días cerrados'
@@ -72,7 +72,7 @@ const FudiQuestions=(()=>{
   }
   title('Así va tu negocio',label(report.target,{dateStyle:'long'})+' · Toca cada tarjeta para ver más')
   const yesterday=day(report.target,-1)
-  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
+  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['productos',rank?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
   if(pending.length)add(root,'p','fq-period','Pendiente de actualizar · '+pending.map(([k,d])=>k+(d?' ('+date(d)+')':'')).join(', '))
   if(pending.length){
    const sheet=document.getElementById('sheet')
@@ -84,7 +84,7 @@ const FudiQuestions=(()=>{
      const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
      if(!response.ok)return
      const fresh=await response.json()
-     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
+     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.ranking?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
      if(!sheet.open&&!document.hidden&&cuts(fresh)!==cuts(report))location.reload()
     }catch{/* Keep the dated report while offline. */}
    }
@@ -242,16 +242,82 @@ const FudiQuestions=(()=>{
   }else{card(growth);card(profit)}
   title('Lo que pide tu gente',period+' · Poster')
   const menuQs=['¿Qué vendo más?','¿Qué vendo menos?','¿Qué se compra junto?','¿Qué paquete probaría Fudi?']
+  if(rank?.units?.length){
+   const lead=rank.units[0],leader=rank.sales[0]
+   const board=card(menuQs[0],name(lead.name),fmt(lead.n)+' unidades vendidas',date(rank.start)+' al '+date(rank.end)+' · Poster')
+   board.classList.add('fr')
+   const cash=c=>mx(c/100,2)
+   if(leader)add(board,'p','fr-lead','En pesos lidera '+name(leader.name)+' con '+cash(leader.n)+', el '+pct(leader.n/rank.total)+' de la venta total.')
+   const nav=add(board,'div','fr-nav')
+   nav.setAttribute('role','group')
+   nav.setAttribute('aria-label','Comparar productos')
+   const lists=[
+    ['Unidades',rank.units,'Más vendidos por unidad','Cada paquete cuenta como una unidad. Se excluyen productos a granel.'],
+    ['Ventas',rank.sales,'Más vendidos en pesos','Incluye productos a granel. Las ventas no indican la ganancia.'],
+    ['Crecimiento',rank.gains,'Mayor aumento en pesos','Contra '+date(rank.previous)+' al '+date(day(rank.start,-1))+'. Solo productos vendidos en ambos periodos.']
+   ]
+   const sections=lists.map(([title,rows,heading,note],index)=>{
+    const button=add(nav,'button','',title)
+    button.type='button'
+    const section=add(board,'div','fr-list')
+    section.id='fr-list-'+index
+    button.setAttribute('aria-controls',section.id)
+    add(section,'h3','',heading)
+    if(!rows.length)add(section,'p','','Sin productos comparables con aumento de ventas.')
+    const amount=x=>index===2?x.n-x.was:x.n
+    for(const x of rows){
+     const row=add(section,'div','fr-row')
+     add(row,'b','',name(x.name))
+     add(row,'strong','',index===0?fmt(x.n):(index===2?'+':'')+cash(amount(x)))
+     const bar=add(row,'i','')
+     bar.style.width=100*amount(x)/amount(rows[0])+'%'
+     if(index===2)add(row,'small','',cash(x.was)+' antes · '+cash(x.n)+' ahora · +'+pct(amount(x)/x.was))
+    }
+    add(section,'p','fr-note',note)
+    button.onclick=()=>show(index)
+    return {button,section}
+   })
+   function show(index){
+    sections.forEach(({button,section},j)=>{
+     section.hidden=j!==index
+     button.setAttribute('aria-pressed',String(j===index))
+    })
+   }
+   show(0)
+   const cuts=rank.cuts.filter(x=>x.name!=='SIN ESPECIFICAR')
+   if(cuts.length){
+    const box=add(board,'div','fr-cuts')
+    add(box,'h3','','¿Cómo aprovechar mejor el pollo?')
+    add(box,'p','fr-note','Pieza crujiente suelta · Dos periodos de 28 días')
+    const table=add(box,'div','fr-table')
+    for(const text of ['Corte','Antes','Ahora','Cambio'])add(table,'b','',text)
+    for(const x of rank.cuts){
+     for(const text of [name(x.name),fmt(x.was),fmt(x.n),(x.n>x.was?'+':'')+fmt(x.n-x.was)])add(table,'span','',text)
+    }
+    const breast=rank.breast[0]
+    if(breast)add(box,'p','fr-note',name(breast.name)+' se vende aparte · '+fmt(breast.n)+' ahora y '+fmt(breast.was)+' antes.')
+    const best=cuts[0],low=cuts.at(-1)
+    if(best.n>low.n&&low.n>0){
+     const difference=best.n-best.was
+     if(difference>0)add(box,'p','',name(best.name)+' aumentó en '+fmt(difference)+' unidades. Revisa si se agota antes de terminar el turno.')
+     add(box,'strong','fr-callout','Por cada '+name(low.name).toLowerCase()+' se vendieron '+(best.n/low.n).toFixed(1)+' '+name(best.name).toLowerCase()+'s.')
+     add(box,'p','','Los paquetes no están en este conteo. Revisa cuántas piezas llevan y cuántas quedan al cierre.')
+     add(box,'p','','Si sobran piezas de '+name(low.name).toLowerCase()+', prueba ofrecerlas como extra. Compara cuántas sobran y cuánto dejan en días similares.')
+    }else add(box,'p','','Compara las piezas sueltas con las usadas en paquetes y revisa si algún corte se agotó durante el turno.')
+   }
+   add(board,'p','fr-note','Poster · Ventas por producto, agrupadas por presentación principal, sin bolsas ni desechables.'+(rank.items!==rank.total?' El desglose difiere en '+cash(Math.abs(rank.total-rank.items))+' del total de ventas.':''))
+  }else if(m)card(menuQs[0],name(m.top),fmt(m.units)+' unidades vendidas','Clasificación completa pendiente de actualizar.')
+  else card(menuQs[0])
   if(m){
    const basis='Se comparan productos vendidos por pieza. Se excluyen desechables identificados por nombre.'
-   card(menuQs[0],name(m.top),fmt(m.units)+' unidades vendidas','En pesos lidera '+name(m.leader)+' con '+mx(m.leaderCents/100)+'. '+basis)
+
    card(menuQs[1],name(m.low),fmt(m.least)+(m.least===1?' unidad':' unidades')+' en el periodo','Revisa si estuvo disponible todos esos días. '+basis+' Aquí no aparecen productos sin ventas.')
    card(menuQs[2],name(m.focus),m.pair?'Con '+name(m.pair)+' en '+fmt(m.both)+' de '+fmt(m.base)+' pedidos':'Sin acompañante registrado',
     'Se cuentan tickets distintos con el paquete. '+(m.pair?'En '+pct(m.both/m.base)+' también aparece '+name(m.pair)+'.':''))
    card(menuQs[3],name(m.focus),mx(m.cents/100)+' en ventas'+(m.pair?'\nPrueba ofrecer '+name(m.pair):''),
     'Es el paquete identificado con más ventas en pesos. Antes de ofrecer un descuento, revisa el costo de ambos productos. La venta por sí sola no indica la ganancia.')
    add(root,'p','fq-period',fmt(m.tickets)+' tickets de venta · '+fmt(m.review)+' fuera del análisis')
-  }else menuQs.forEach(q=>card(q))
+  }else menuQs.slice(1).forEach(q=>card(q))
   title('Lo que conviene revisar','Compras, horarios e inventario')
   const cost='¿Qué insumo subió más?',w=c?.winner
   if(w){
