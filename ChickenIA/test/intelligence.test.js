@@ -34,6 +34,7 @@ const offset=n=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
 const sample={through:offset(-2),rows:Array.from({length:63},(_,i)=>[offset(i-64),100,100000]),forecasts:[[day,115,120000]]};
 const engine=require('../lib/daily-forecast');
 engine.latest=async()=>sample;
+engine.history=async()=>[{packet:sample,stamp:new Date()}];
 test('daily model and weekday fallback',()=>{
   assert.equal(engine.daily(sample,day).tickets,115);
   assert.equal(engine.daily(sample,offset(1)).model,'FI-001');

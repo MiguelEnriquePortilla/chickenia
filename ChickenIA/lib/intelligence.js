@@ -12,9 +12,14 @@ async function report(req,res){
     const {lab}=unpack(require('./intelligence-report.json'),process.env.FUDI_REPORT_KEY);
     const view=req.query.view;
     if(view==='lab')return res.status(200).json(lab);
-    const {daily,latest}=require('./daily-forecast');
+    const {daily,latest,history}=require('./daily-forecast');
     const day=require('./inventory-domain').today(new Date());
-    return res.status(200).json(daily(await latest(),day,view==='home'?lab.days:null));
+    if(view!=='home')return res.status(200).json(daily(await latest(),day));
+    const packets=await history();
+    const current=packets.at(-1).packet;
+    const {evaluate,summary}=require('./forecast-evaluation');
+    const evaluation=summary(evaluate(packets,lab.f,current.through),current.through);
+    return res.status(200).json({...daily(current,day,lab.days),evaluation});
   }catch{
     return res.status(503).json({error:'Pronóstico temporalmente no disponible.'});
   }

@@ -56,6 +56,22 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
  .query button[aria-expanded=true]:after{content:'−'}
  .query button[aria-expanded=false]:after{content:'+'}
 }
+#evaluation{padding:26px 38px;border-bottom:1px solid #dae5e7}
+#evaluation h2{margin-bottom:6px}
+#evaluation h3{margin:18px 0 6px;font-size:17px}
+#evaluation table{width:100%;border-collapse:collapse;text-align:right;margin:10px 0}
+#evaluation th,#evaluation td{padding:9px 6px;border-bottom:1px solid #e2eceb}
+#evaluation tr>*:first-child{text-align:left;padding-left:0}
+#evaluation th{font-size:13px;color:#47616e}
+#evaluation summary{cursor:pointer;color:#007762;font-weight:600;margin-top:16px}
+#evaluation .scroll{overflow:auto}
+#evaluation strong{color:#006750}
+@media(max-width:650px){
+ #evaluation{padding:22px 15px}
+ #evaluation table{font-size:13px}
+ #evaluation th,#evaluation td{padding:8px 3px}
+ #evaluation th{font-size:12px}
+}
 </style>
 <header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#007966" stroke-width="6" stroke-linecap="round"><path d="M5 29V18M15 34V9M25 26V14M35 18V5"/></svg><div><b>Fudi</b> Intelligence</div></div><span>Chicken Chicanito</span><nav><a href="/">← ChickenIA</a><a href="/laboratorio.html">Laboratorio ↗</a></nav></header>
 <p id="loading" style="text-align:center;padding:24px" role="status">Consultando el informe...</p><main hidden>
@@ -70,6 +86,17 @@ footer{text-align:center;color:#526978;padding:18px 0;font-size:13px}
 <div><small>Ticket medio</small><b id="avg"></b></div>
 <div class="method"></div>
 </div>
+</section>
+<section id="evaluation" aria-labelledby="evalTitle" hidden>
+<h2 id="evalTitle">Pronóstico vs. venta real</h2>
+<p class="muted" id="evalDate"></p>
+<div id="evalLast"></div>
+<h3>Seguimiento de FI-006</h3>
+<p class="muted">Solo cuentan los pronósticos publicados antes de comenzar el día. El error ponderado suma las diferencias absolutas y las divide entre el total real del periodo.</p>
+<div class="scroll"><table><thead><tr><th>Periodo</th><th>Días evaluados</th><th>Error en ventas</th><th>Error en tickets</th></tr></thead><tbody id="evalWindows"></tbody></table></div>
+<p class="muted" id="evalTrial"></p>
+<details id="evalDetails"><summary>Ver cierres de los últimos 90 días</summary>
+<div class="scroll"><table><thead><tr><th>Fecha y modelo</th><th>Previsto</th><th>Real</th><th>Error</th></tr></thead><tbody id="evalRows"></tbody></table></div></details>
 </section>
 <section class="ask" aria-labelledby="askTitle">
 <h2 id="askTitle">¿Qué quieres saber de hoy?</h2>
@@ -147,6 +174,44 @@ matchMedia('(max-width:850px)').addEventListener('change',e=>{
  if(!e.matches&&!document.querySelector('.answer:not([hidden])'))selectQuestion(0)
 })
 const $=id=>document.getElementById(id),mx=(v,d=0)=>'$'+v.toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d})
+function showEvaluation(data){
+ if(!data)return
+ const pct=v=>(100*v).toFixed(2)+'%'
+ const cash=c=>mx(c/100,2)
+ const row=(id,values)=>{
+   const tr=$(id).insertRow()
+   for(const v of values)tr.insertCell().textContent=v
+ }
+ const last=data.recent[0]
+ $('evalDate').textContent='Cierres de POSTER hasta el '+label(data.through,{dateStyle:'long'})
+ if(last){
+   const kind=last.model==='FI-010'?'Modelo combinado anterior':last.advance?'Publicado con anticipación':'Publicado el mismo día · fuera del promedio'
+   const heading=document.createElement('h3')
+   heading.textContent=label(last.day,{weekday:'long',day:'numeric',month:'long'})+' · '+last.model
+   const line=document.createElement('strong')
+   line.textContent=last.diff===0?'La venta coincidió con el pronóstico':cash(Math.abs(last.diff))+(last.diff>0?' por encima':' por debajo')+' de lo previsto · '+pct(last.error)+' de error'
+   $('evalLast').append(heading,line)
+   const table=document.createElement('table')
+   table.innerHTML='<thead><tr><th>Indicador</th><th>Previsto</th><th>Real</th><th>Error</th></tr></thead><tbody id="evalNumbers"></tbody>'
+   $('evalLast').append(table)
+   row('evalNumbers',['Venta',cash(last.cents),cash(last.real.cents),pct(last.error)])
+   row('evalNumbers',['Tickets',last.tickets,last.real.tickets,pct(Math.abs(last.tickets-last.real.tickets)/last.real.tickets)])
+   const note=document.createElement('p')
+   note.className='muted'
+   note.textContent=kind
+   $('evalLast').append(note)
+ }else $('evalLast').textContent='Aún no hay cierres con pronóstico registrado.'
+ for(const w of data.windows)row('evalWindows',[w.days+' días',w.count,w.count?pct(w.wape):'—',w.count?pct(w.ticketWape):'—'])
+ for(const r of data.recent)row('evalRows',[label(r.day)+' · '+r.model+(r.advance?'':' (mismo día)'),cash(r.cents),cash(r.real.cents),pct(r.error)])
+ $('evalDetails').hidden=!last
+ const w=data.windows[1]
+ const bias=w.count?'En 30 días, '+(w.bias===0?'la venta total coincidió con lo previsto. ':'la diferencia acumulada a favor '+(w.bias>0?'de la venta real':'del pronóstico')+' equivale al '+pct(Math.abs(w.bias))+' de la venta real. '):''
+ $('evalTrial').textContent=bias+(w.trialCount?
+   'Prueba de corrección en '+w.trialCount+' días comparables de los últimos 30. Error original '+pct(w.pairedWape)+' · Con ajuste '+pct(w.trialWape)+'. El ajuste solo se evalúa en paralelo.':
+   data.sample<7?'Con '+data.sample+' de 7 días evaluados en los últimos 28, aún falta historial para probar una corrección.':'Ya hay datos para probar una corrección en paralelo. Esperando el primer cierre comparable.')
+ $('evaluation').hidden=false
+}
+showEvaluation(report.evaluation)
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length, avg=estimate[1]/estimate[0]
 let j=1
 const fmt=v=>j?mx(v):v.toLocaleString('es-MX')

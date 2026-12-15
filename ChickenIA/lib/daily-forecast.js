@@ -18,6 +18,9 @@ function checked(body,day){
      !forecasts.every(([d,n,c],i)=>d===shift(through,2-i)&&positive(n)&&positive(c))) throw Error();
   return {through,rows,forecasts};
 }
+async function history(db=sql()){
+  return db("SELECT packet, issued AS stamp FROM chickenia_fudi_daily ORDER BY issued, cut",[]);
+}
 async function publish(req,res){
   // Only a dated, signed request from the forecast worker can read training rows.
   if(req.body?.history){
@@ -35,7 +38,8 @@ async function publish(req,res){
   catch { return res.status(403).json({error:'Firma o corte inválido'}); }
   const db=sql();
   await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_daily (cut date PRIMARY KEY, packet jsonb NOT NULL, issued timestamptz DEFAULT now())',[]);
-  await db('INSERT INTO chickenia_fudi_daily(cut,packet) VALUES ($1,$2::jsonb) ON CONFLICT DO NOTHING',[data.through,JSON.stringify(data)]);
+  const archived=require('./forecast-evaluation').archive(await history(db),data,new Date());
+  await db('INSERT INTO chickenia_fudi_daily(cut,packet) VALUES ($1,$2::jsonb) ON CONFLICT DO NOTHING',[data.through,JSON.stringify(archived)]);
   const stored=await latest();
   return res.status(200).json({through:stored.through,forecasts:stored.forecasts});
 }
@@ -70,4 +74,4 @@ function daily({through,rows,forecasts},target,days){
   ];
   return {...brief,series,estimate:[tickets,sales],count:comparable.length,errors,questions};
 }
-module.exports={publish,latest,daily,checked};
+module.exports={history,publish,latest,daily,checked};
