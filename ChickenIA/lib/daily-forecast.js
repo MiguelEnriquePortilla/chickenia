@@ -22,16 +22,31 @@ async function history(db=sql()){
   return db("SELECT packet, issued AS stamp FROM chickenia_fudi_daily ORDER BY issued, cut",[]);
 }
 async function publish(req,res){
+  if(req.body?.race){
+    const {race,signature}=req.body;
+    if(typeof race!=='string'||typeof signature!=='string'||
+        !crypto.verify(null,Buffer.from('race:'+race),key,Buffer.from(signature,'base64')))
+      return res.status(403).json({error:'Firma inválida'});
+    const round=JSON.parse(race),day=today(new Date()),packet=await latest();
+    if(!require('./forecast-race').valid(round,day,packet))return res.status(400).json({error:'Corte inválido'});
+    const db=sql();
+    await db("UPDATE chickenia_fudi_daily SET packet=jsonb_set(packet,'{race}',$1::jsonb) WHERE cut=$2::date AND NOT (packet ? 'race') AND (now() AT TIME ZONE 'America/Mexico_City')::date=$3::date",
+      [JSON.stringify({...round,issued:new Date().toISOString()}),packet.through,day]);
+    const saved=(await latest()).race;
+    return res.status(saved?200:409).json({target:saved?.target,count:saved?.predictions.length});
+  }
   // Only a dated, signed request from the forecast worker can read training rows.
   if(req.body?.history){
     const {history,signature}=req.body;
     if(history!=='training:'+today(new Date()) || typeof signature!=='string' ||
        !crypto.verify(null,Buffer.from(history),key,Buffer.from(signature,'base64')))
       return res.status(403).json({error:'Invalid signature'});
-    const packets=await sql()("SELECT packet->'rows' AS rows, packet->'forecasts' AS forecasts FROM chickenia_fudi_daily ORDER BY cut",[]);
+    const packets=await module.exports.history();
+    const {lab}=require('./intelligence').unpack(require('./intelligence-report.json'),process.env.FUDI_REPORT_KEY);
+    const losses=require('./forecast-race').losses(lab.days,packets);
     const unique=new Map();
-    for(const {rows} of packets)for(const row of rows)unique.set(row[0],row);
-    return res.status(200).json({rows:Array.from(unique.values()),forecasts:packets.at(-1)?.forecasts||[]});
+    for(const {packet:{rows}} of packets)for(const row of rows)unique.set(row[0],row);
+    return res.status(200).json({rows:Array.from(unique.values()),forecasts:packets.at(-1)?.packet.forecasts||[],losses});
   }
   let data;
   try { data=checked(req.body,today(new Date())); }
