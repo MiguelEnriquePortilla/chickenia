@@ -19,6 +19,17 @@ function checked(body,day){
   return {through,rows,forecasts};
 }
 async function publish(req,res){
+  // Only a dated, signed request from the forecast worker can read training rows.
+  if(req.body?.history){
+    const {history,signature}=req.body;
+    if(history!=='training:'+today(new Date()) || typeof signature!=='string' ||
+       !crypto.verify(null,Buffer.from(history),key,Buffer.from(signature,'base64')))
+      return res.status(403).json({error:'Invalid signature'});
+    const packets=await sql()("SELECT packet->'rows' AS rows FROM chickenia_fudi_daily ORDER BY cut",[]);
+    const unique=new Map();
+    for(const {rows} of packets)for(const row of rows)unique.set(row[0],row);
+    return res.status(200).json({rows:Array.from(unique.values())});
+  }
   let data;
   try { data=checked(req.body,today(new Date())); }
   catch { return res.status(403).json({error:'Firma o corte inválido'}); }
