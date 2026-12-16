@@ -87,3 +87,27 @@
 .fr-table>:nth-child(4n+1){text-align:left}
 .fr-callout{display:block;font-size:4.5cqw;letter-spacing:-.025em;color:#005d5d;margin-top:3cqw}
 .fr-cuts p{margin-top:2cqw}
+
+.fm{font-variant-numeric:tabular-nums;font-size:3.85cqw}
+.fm-nav{display:grid;grid-template-columns:1fr 1fr;gap:1.5cqw;margin:3cqw 0}
+.fm-nav button{display:flex;align-items:center;gap:1.6cqw;min-height:44px;padding:1.8cqw 2.3cqw;border:0;border-radius:3.4cqw;background:#ffffffc9;font:750 3.75cqw system-ui;letter-spacing:-.035em;color:#032139;box-shadow:none;cursor:pointer}
+.fm-nav button:before{content:"";width:2.6cqw;height:2.6cqw;background:#20b787;border-radius:50%}
+.fm-nav button:nth-child(2):before{background:#ffac1a}
+.fm-nav button:nth-child(3):before{background:#f5655b}
+.fm-nav button:nth-child(4):before{background:#459afa}
+.fm-nav button[aria-pressed=true]{color:white;background:#05253b}
+.fm .fm-note,.fm>p:first-child{font-size:3.55cqw;color:#215560}
+.fm h3{font-size:5.3cqw;letter-spacing:-.045em;line-height:1.12;margin:6cqw 0 3cqw}
+.fm-item,.fm-family{border-radius:3.7cqw;background:#ffffffed;margin:1.9cqw 0;padding:0 3cqw}
+.fm summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1cqw;padding:3cqw 0;list-style:none;cursor:pointer}
+.fm summary::-webkit-details-marker{display:none}
+.fm summary b,.fm summary strong{font-size:4.1cqw;line-height:1.17;letter-spacing:-.035em;overflow-wrap:anywhere}
+.fm summary small{grid-column:1/-1;font-size:3.55cqw}
+.fm details p{padding-bottom:2.5cqw;font-size:3.7cqw}
+.fm-tip{padding:2cqw 0;font-weight:640}
+.fm-family{background:#03243b;color:#fff}
+.fm-family strong{color:#79f7e9}
+.fm-matrix{display:grid;grid-template-columns:1.45fr auto auto auto;gap:1.7cqw;font-size:3.42cqw;text-align:right;margin:1cqw 0 3cqw}
+.fm-matrix>:nth-child(4n+1){text-align:left;overflow-wrap:anywhere}
+.fm .fm-jump{display:block;background:none;color:#005758;box-shadow:none;font:700 3.9cqw system-ui;text-decoration:underline;text-underline-offset:.55cqw;border:0;min-height:40px;padding:0;cursor:pointer}
+.fm-label{margin-top:2.2cqw;font-weight:700;font-size:3.55cqw}

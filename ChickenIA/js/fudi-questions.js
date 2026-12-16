@@ -72,7 +72,7 @@ const FudiQuestions=(()=>{
   }
   title('Así va tu negocio',label(report.target,{dateStyle:'long'})+' · Toca cada tarjeta para ver más')
   const yesterday=day(report.target,-1)
-  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['productos',rank?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
+  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['productos',rank?.end,yesterday],['análisis de menú',report.insights?.mix?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
   if(pending.length)add(root,'p','fq-period','Pendiente de actualizar · '+pending.map(([k,d])=>k+(d?' ('+date(d)+')':'')).join(', '))
   if(pending.length){
    const sheet=document.getElementById('sheet')
@@ -84,7 +84,7 @@ const FudiQuestions=(()=>{
      const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
      if(!response.ok)return
      const fresh=await response.json()
-     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.ranking?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
+     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.ranking?.end,r.insights?.mix?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
      if(!sheet.open&&!document.hidden&&cuts(fresh)!==cuts(report))location.reload()
     }catch{/* Keep the dated report while offline. */}
    }
@@ -241,7 +241,7 @@ const FudiQuestions=(()=>{
    add(result,'p','fe-note','Para confirmar la ganancia neta hay que conciliar también nómina, renta, comisiones, impuestos y demás gastos de ambos periodos.')
   }else{card(growth);card(profit)}
   title('Lo que pide tu gente',period+' · Poster')
-  const menuQs=['¿Qué vendo más?','¿Qué vendo menos?','¿Qué se compra junto?','¿Qué paquete probaría Fudi?']
+  const menuQs=['¿Qué vendo más?','¿Qué hago con lo que vendo menos?','¿Qué se compra junto?','¿Qué paquete probaría Fudi?']
   if(rank?.units?.length){
    const lead=rank.units[0],leader=rank.sales[0]
    const board=card(menuQs[0],name(lead.name),fmt(lead.n)+' unidades vendidas',date(rank.start)+' al '+date(rank.end)+' · Poster')
@@ -308,16 +308,14 @@ const FudiQuestions=(()=>{
    add(board,'p','fr-note','Poster · Ventas por producto, agrupadas por presentación principal, sin bolsas ni desechables.'+(rank.items!==rank.total?' El desglose difiere en '+cash(Math.abs(rank.total-rank.items))+' del total de ventas.':''))
   }else if(m)card(menuQs[0],name(m.top),fmt(m.units)+' unidades vendidas','Clasificación completa pendiente de actualizar.')
   else card(menuQs[0])
+  renderMenuActions(report.insights?.mix,menuQs[1],{card,add,mx,name,date,fmt,day})
   if(m){
-   const basis='Se comparan productos vendidos por pieza. Se excluyen desechables identificados por nombre.'
-
-   card(menuQs[1],name(m.low),fmt(m.least)+(m.least===1?' unidad':' unidades')+' en el periodo','Revisa si estuvo disponible todos esos días. '+basis+' Aquí no aparecen productos sin ventas.')
    card(menuQs[2],name(m.focus),m.pair?'Con '+name(m.pair)+' en '+fmt(m.both)+' de '+fmt(m.base)+' pedidos':'Sin acompañante registrado',
     'Se cuentan tickets distintos con el paquete. '+(m.pair?'En '+pct(m.both/m.base)+' también aparece '+name(m.pair)+'.':''))
    card(menuQs[3],name(m.focus),mx(m.cents/100)+' en ventas'+(m.pair?'\nPrueba ofrecer '+name(m.pair):''),
     'Es el paquete identificado con más ventas en pesos. Antes de ofrecer un descuento, revisa el costo de ambos productos. La venta por sí sola no indica la ganancia.')
    add(root,'p','fq-period',fmt(m.tickets)+' tickets de venta · '+fmt(m.review)+' fuera del análisis')
-  }else menuQs.slice(1).forEach(q=>card(q))
+  }else menuQs.slice(2).forEach(q=>card(q))
   title('Lo que conviene revisar','Compras, horarios e inventario')
   const cost='¿Qué insumo subió más?',w=c?.winner
   if(w){
