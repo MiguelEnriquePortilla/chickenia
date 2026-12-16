@@ -158,10 +158,10 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
   if(!list.length){note('Sin candidatos para este periodo.');return}
   const hero=add(body,'div','fs-total')
   const copy=add(hero,'div','')
-  add(copy,'small','',list.length+' sin movimiento')
+  add(copy,'span','fs-caption',list.length+' sin movimiento')
   add(copy,'strong','',total?money(total):'Sin costo')
   if(top.length){
-   add(copy,'small','',top.length===2?'En los dos primeros':'En el primero')
+   add(copy,'span','fs-caption',top.length===2?'En los 2 de mayor valor':'En el primero')
    const ring=add(hero,'b','fs-donut',share+'%')
    ring.style.setProperty('--share',share+'%')
   }
@@ -192,7 +192,7 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)))
   body.replaceChildren()
   if(active===0){
-   sum(body,'Cobertura de 3 días',urgent.length?urgent.length+' posibles faltantes':candidates.length?'Sin faltantes':'Falta información','Estimación para '+candidates.length+' de '+all.length+' insumos')
+   sum(body,'Cobertura de 3 días',urgent.length?urgent.length+' posibles faltantes':candidates.length?'Sin faltantes previstos':'Falta información','Solo '+candidates.length+' de '+all.length+' con cálculo disponible')
    note('Entrega inmediata · Sin pedidos en camino')
    for(const x of urgent){
     const p=plan(x)
