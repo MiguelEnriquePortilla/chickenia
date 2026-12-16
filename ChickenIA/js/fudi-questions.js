@@ -311,8 +311,7 @@ const FudiQuestions=(()=>{
   renderMenuActions(report.insights?.mix,menuQs[1],{card,add,mx,name,date,fmt,day})
   if(m){
    renderFudiOffers(m,menuQs[2],{card,add,mx,name,fmt,date,yesterday})
-   card(menuQs[3],name(m.focus),mx(m.cents/100)+' en ventas'+(m.pair?'\nPrueba ofrecer '+name(m.pair):''),
-    'Es el paquete identificado con más ventas en pesos. Antes de ofrecer un descuento, revisa el costo de ambos productos. La venta por sí sola no indica la ganancia.')
+   renderFudiBundles(m,menuQs[3],{card,add,mx,name,fmt,date,yesterday})
    add(root,'p','fq-period',fmt(m.tickets)+' tickets de venta · '+fmt(m.review)+' fuera del análisis')
   }else menuQs.slice(2).forEach(q=>card(q))
   title('Lo que conviene revisar','Compras, horarios e inventario')
