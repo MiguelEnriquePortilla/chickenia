@@ -1,18 +1,20 @@
 .home-page .home-date{margin-bottom:12px}
 .home-page #fudi-card{
- display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;
+ container-type:inline-size;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;
  margin:0 0 24px;padding:16px 19px 18px;border-radius:19px;
  background:radial-gradient(ellipse at 95% 120%,#146c6c,transparent 70%),linear-gradient(110deg,#102641,#08383e);
  color:#fff;text-decoration:none;box-shadow:0 5px 14px #112a4215
 }
-#fudi-card img{grid-row:1/3;object-fit:contain}
-#fudi-card strong{font:600 16px/1.25 Poppins,sans-serif;letter-spacing:-.35px}
+#fudi-card img{grid-row:1/3;object-fit:contain;width:36px;height:36px}
+#fudi-card strong{font:600 14px/1.25 Poppins,sans-serif;letter-spacing:-.35px}
+#fudi-card:has(b[hidden]) strong{grid-row:1/3}
 #fudi-card small{font:500 12px/1.4 Poppins,sans-serif;color:#acfae0}
 #fudi-card b:not([hidden]){
- grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;
- flex-wrap:wrap;margin-top:11px;font:600 clamp(26px,7.5vw,32px)/1.15 Poppins,sans-serif;letter-spacing:-.04em
+ grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:6px 8px;
+ flex-wrap:wrap;margin-top:12px;font:600 clamp(34px,15cqw,56px)/1.08 Poppins,sans-serif;letter-spacing:-.04em
 }
 #fudi-card b span{white-space:nowrap}
-#fudi-card b span:last-child{font-size:clamp(15px,4.2vw,18px);letter-spacing:-.02em;color:#acfae0}
+#fudi-card b span:first-child{font-size:min(1em,calc(135cqw / 8));letter-spacing:-.055em}
+#fudi-card b span:last-child{font-size:clamp(12px,4.6cqw,15px);letter-spacing:-.02em;color:#acfae0}
 #fudi-card:hover{filter:brightness(1.09)}
 @media(max-width:360px){.home-page #fudi-card{padding:14px 15px 16px}}

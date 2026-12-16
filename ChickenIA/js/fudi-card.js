@@ -2,7 +2,7 @@
 (()=>{
   const card=document.querySelector('#fudi-card');
   const line=card.querySelector('b'),note=card.querySelector('small');
-  function clear(){line.hidden=true;line.replaceChildren();note.textContent='Pronósticos y escenarios';}
+  function clear(){line.hidden=true;line.replaceChildren();note.hidden=true;note.textContent='';}
   async function refresh(){
     clear();
     try{
@@ -16,7 +16,7 @@
       count.textContent=tickets.toLocaleString('es-MX')+(tickets===1?' ticket':' tickets');
       note.textContent=model==='FI-001'?'Estimado de respaldo':'Pronóstico de hoy';
       line.replaceChildren(amount,count);
-      line.hidden=false;
+      note.hidden=false;line.hidden=false;
     }catch{clear();}
   }
   let last=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Mexico_City'});
