@@ -54,6 +54,12 @@ function stockTask(x){
  }
  return x.qty*6/x.six>90?'excess':'irregular'
 }
+function idleChart(rows){
+ return [15,30,60,90].map(days=>{
+  const {list,total,missing}=stockDistribution(rows,days)
+  return {days,count:list.length,total,missing}
+ })
+}
 function stockDistribution(rows,days){
  const list=rows.filter(x=>x.idleDays>=days).sort((a,b)=>b.value-a.value)
  const total=list.reduce((n,x)=>n+x.value,0)
@@ -62,7 +68,7 @@ function stockDistribution(rows,days){
  const share=total?Math.round(100*top.reduce((n,x)=>n+x.value,0)/total):0
  return {list,total,top,share,missing:list.length-priced.length}
 }
-if(typeof module!=='undefined')module.exports={stockCheck,purchasePlan,stockTask,stockDistribution}
+if(typeof module!=='undefined')module.exports={idleChart,stockCheck,purchasePlan,stockTask,stockDistribution}
 function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s}){
  const q='¿Qué tengo de más y qué me hace falta?'
  if(!r?.rows?.length||r.end!==yesterday||r.day!==day(yesterday,1)){
@@ -72,16 +78,16 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
  const factor=g?.now.end===yesterday&&g.now.orders&&orders>0?28*orders/g.now.orders:1
  const plan=(x,days=3)=>purchasePlan({qty:x.qty,rate:x.rate,days,extra:0,lead:0,pending:0,price:x.price,factor})
  const candidates=all.filter(x=>x.rate).sort((a,b)=>plan(a).cover-plan(b).cover)
- const idle=all.filter(x=>x.idleDays).sort((a,b)=>b.value-a.value)
+ const idle=!r.moves||!r.buys?[]:all.filter(x=>x.idleDays).sort((a,b)=>b.value-a.value)
  const issues=all.filter(x=>!x.rate).sort((a,b)=>Number(b.sent>0&&!b.six)-Number(a.sent>0&&!a.six)||b.value-a.value)
  const urgent=candidates.filter(x=>plan(x).buy>0)
  const qty=(v,x)=>fmt(+v.toFixed(3))+' '+(x.unit==='p'?'pzas':x.unit)
  const money=v=>mx(v,2)
- const box=card(q,urgent.length?urgent.length+' por revisar':idle.length+' sin salida',urgent.length?'Para cubrir 3 días\n'+idle.length+' sin rotación aparente':'En 15 días o más',
+ const box=card(q,urgent.length?urgent.length+' por revisar':!r.moves||!r.buys?'Corte parcial':idle.length+' sin salida',urgent.length?'Para cubrir 3 días':!r.moves||!r.buys?'Falta confirmar movimientos':'En 15 días o más',
   'Poster · Todos los almacenes · '+date(r.day)+' a las '+new Date(r.updated).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',timeZone:'America/Mexico_City'})+' · Movimientos hasta '+date(r.end))
  box.classList.add('fb','fo','fh','fsupply')
  const nav=add(box,'div','fm-nav'),body=add(box,'div','fo-body')
- let active=0,filter=30,mode='transfer',chosen=urgent[0]||candidates[0]||all[0]
+ let active=0,filter=30,mode=issues.some(x=>stockTask(x)==='transfer')?'transfer':issues.length?stockTask(issues[0]):null,chosen=urgent[0]||candidates[0]||all[0]
  const saved=new Map(),forms=new Map()
  function btn(p,t,fn,cls='fb-action'){
   const b=add(p,'button',cls,t);b.type='button';b.onclick=fn;return b
@@ -124,13 +130,20 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
  }
  function audit(){
   title('¿Qué revisar en Poster?')
-  note(issues.length+' sin cálculo · Toca una causa para ver qué hacer.')
+  note(candidates.length+' de '+all.length+' con cálculo · '+issues.length+' por revisar')
+  const first=issues.find(x=>stockTask(x)===mode)
+  const preview=first&&add(body,'p','fs-tip')
+  if(first){
+   add(preview,'strong','','Fudi · Empieza por '+name(first.name)+'. ')
+   add(preview,'span','',mode==='transfer'?qty(first.sent,first)+' enviados en 30 días y sin salida en 6. Revisa una venta y confirma qué ficha descuenta la receta.':advice(first))
+  }
   const find=add(body,'input','fs-find')
   find.type='search';find.placeholder='Buscar insumo';find.setAttribute('aria-label',find.placeholder)
   const groups=add(body,'div','')
   const clean=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   function show(){
    groups.replaceChildren()
+   if(preview)preview.hidden=!!find.value.trim()
    const term=clean(find.value.trim())
    for(const [k,[label,tip]] of Object.entries(stockTasks)){
     const list=issues.filter(x=>stockTask(x)===k&&clean(x.name).includes(term))
@@ -152,20 +165,32 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
  }
  function inventory(){
   title('¿Dónde está el dinero?')
-  options(['15 días','30 días','60 días','90 días'],[15,30,60,90].indexOf(filter),i=>filter=[15,30,60,90][i])
   if(!r.moves||!r.buys){note('Faltan datos para descartar compras o traspasos.');return}
+  const chart=idleChart(idle)
+  if(!chart[0].count){note('Sin insumos detenidos por 15 días o más.');return}
+  note('Días sin movimiento · Toca una barra para ver los insumos')
+  const graph=add(body,'div','fs-age')
+  for(const item of chart){
+   const row=btn(graph,'',()=>{filter=item.days;draw()},'fs-period')
+   row.setAttribute('aria-pressed',String(filter===item.days))
+   add(row,'span','',item.days+'+ días')
+   const track=add(row,'span','fs-rail')
+   add(track,'i','').style.width=100*item.count/chart[0].count+'%'
+   add(row,'b','',item.count+'')
+   row.setAttribute('aria-label',item.days+' días o más · '+item.count+' insumos')
+  }
   const {list,total,top,share,missing}=stockDistribution(idle,filter)
   if(!list.length){note('Sin candidatos para este periodo.');return}
   const hero=add(body,'div','fs-total')
   const copy=add(hero,'div','')
-  add(copy,'span','fs-caption',list.length+' sin movimiento')
+  add(copy,'span','fs-caption','Valor de '+(list.length-missing)+' de '+list.length+' insumos')
   add(copy,'strong','',total?money(total):'Sin costo')
   if(top.length){
-   add(copy,'span','fs-caption',top.length===2?'En los 2 de mayor valor':'En el primero')
+   add(copy,'span','fs-caption',top.length===2?'En los 2 principales':'En el primero')
    const ring=add(hero,'b','fs-donut',share+'%')
    ring.style.setProperty('--share',share+'%')
   }
-  note('Confirma el saldo físico. No es una pérdida.')
+  note('Cada barra incluye los plazos mayores. Confirma el saldo físico antes de asumir una pérdida.')
   if(top.length)add(body,'p','fs-tip','Fudi · Cuenta primero '+top.map(x=>name(x.name)).join(' y ')+'. Revisa caducidades antes de surtir.')
   if(missing)fold(body,'Sin costo en Poster · '+missing,'Verifica la última compra y su unidad antes de valorar '+list.filter(x=>!x.cost).map(x=>name(x.name)).join(', ')+'.')
   const more=list.length>5?fold(body,'Ver otros '+(list.length-5)+' insumos'):null
@@ -192,7 +217,7 @@ function renderFudiStock(r,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)))
   body.replaceChildren()
   if(active===0){
-   sum(body,'Cobertura de 3 días',urgent.length?urgent.length+' posibles faltantes':candidates.length?'Sin faltantes previstos':'Falta información','Solo '+candidates.length+' de '+all.length+' con cálculo disponible')
+   sum(body,'Cobertura de 3 días',urgent.length?urgent.length+' posibles faltantes':candidates.length?'Alcanza para 3 días':'Falta información','Estimación para '+candidates.length+' de '+all.length+' insumos')
    note('Entrega inmediata · Sin pedidos en camino')
    for(const x of urgent){
     const p=plan(x)

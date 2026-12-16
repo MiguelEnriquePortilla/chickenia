@@ -219,3 +219,11 @@
 .fsupply .fs-find{box-sizing:border-box;width:100%;margin-top:2cqw;border-radius:3cqw;border:1px solid #9db5bf;background:white;color:#04253a;padding:2.6cqw;font-size:16px}
 .fsupply .fs-fold .fb-choice{font-size:3.8cqw}
 .fsupply .fs-fold[open]{padding-bottom:3cqw}
+
+.fsupply .fs-age{display:grid;gap:1cqw;margin:1cqw 0 3cqw}
+.fsupply .fs-period{display:grid;grid-template-columns:18cqw 1fr 9cqw;align-items:center;gap:2cqw;width:100%;min-height:44px;border:1px solid transparent;border-radius:3cqw;padding:1.5cqw 2cqw;background:#f2f6fa;color:#133752;font:650 3.8cqw/1.25 system-ui;text-align:left;cursor:pointer}
+.fsupply .fs-period[aria-pressed=true]{background:#def9f5;border-color:#00746e;color:#004c49}
+.fs-period b{text-align:right;font-variant-numeric:tabular-nums}
+.fs-rail,.fs-rail i{display:block;height:2.6cqw;border-radius:2cqw;background:#d3e2eb}
+.fs-rail i{background:#406989}
+.fs-period[aria-pressed=true] i{background:#007973}

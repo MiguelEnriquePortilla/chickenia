@@ -51,3 +51,11 @@ test('Aging thresholds are cumulative, priced amounts exclude missing costs',()=
  assert.equal(stockDistribution(rows,90).total,50)
  assert.equal(stockDistribution([],15).share,0)
 })
+
+test('Idle bars count nested windows and retain items with unknown cost',()=>{
+ const {idleChart}=require('../js/fudi-stock')
+ const rows=[15,30,60,90].map((idle,i)=>stockCheck({...x,idle,cost:i,six:0,out:0,week:0,three:0}))
+ const bars=idleChart([...rows,stockCheck({...x,idle:90,sent:3})])
+ assert.deepEqual(bars.map(b=>[b.days,b.count,b.total,b.missing]),[[15,4,60,1],[30,3,60,0],[60,2,50,0],[90,1,30,0]])
+ assert.ok(idleChart([]).every(b=>b.count===0))
+})
