@@ -36,10 +36,11 @@ function renderMenuActions(mix,question,{card,add,mx,name,date,fmt,day}){
  const cash=n=>mx(n/100,2)
  const money=n=>(n>0?'+':n<0?'−':'')+cash(Math.abs(n))
  const range=date(mix.start)+' al '+date(mix.end)
- const intro=card(question,(push.length+modify.length+review.length)+' productos',
+ const intro=card(question,(push.length+modify.length+review.length)+' sugerencias',
   push.length+' para impulsar · '+modify.length+' para ajustar\n'+review.length+' para evaluar retiro',
   range+' contra '+date(mix.previous)+' al '+date(day(mix.start,-1))+' · Poster')
  intro.classList.add('fm')
+ add(intro,'p','fm-note','Además, '+research.length+' por investigar entre promociones y productos sin ventas en uno de los periodos.')
  const shortcut=add(intro,'button','fm-jump','Ver qué productos compiten')
  shortcut.type='button'
  const nav=add(intro,'div','fm-nav')

@@ -111,3 +111,7 @@
 .fm-matrix>:nth-child(4n+1){text-align:left;overflow-wrap:anywhere}
 .fm .fm-jump{display:block;background:none;color:#005758;box-shadow:none;font:700 3.9cqw system-ui;text-decoration:underline;text-underline-offset:.55cqw;border:0;min-height:40px;padding:0;cursor:pointer}
 .fm-label{margin-top:2.2cqw;font-weight:700;font-size:3.55cqw}
+
+.fm .fm-family summary small{color:#d1ecee;opacity:1}
+.fm .fm-item summary small{color:#23485a;opacity:1}
+.fm .fm-nav button{justify-content:flex-start}
