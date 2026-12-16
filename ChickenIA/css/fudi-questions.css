@@ -185,3 +185,15 @@
 .fh-fields .fb-field{font-size:3.45cqw;line-height:1.15}
 .fh textarea{box-sizing:border-box;width:100%;padding:2cqw;border:1px solid #67969c;color:#05253b;background:white;font:16px/1.4 system-ui;border-radius:2cqw}
 .fh button[hidden]{display:none}
+
+.fsupply .fb-choice{margin:2cqw 0 0;text-align:left;color:#05253b;background:#f3f8fa;border:1px solid #cee0e4}
+.fsupply .fb-choice .fb-row span{min-width:0;overflow-wrap:anywhere}
+.fsupply .fb-choice small{color:#365367;line-height:1.35;font-size:3.6cqw}
+.fsupply .fs-level{display:inline-block;background:#ffe8cb;color:#7f3b09;border-radius:2cqw;padding:.7cqw 2cqw;font:700 3.2cqw system-ui}
+.fsupply .estimate{background:#d2f7ef;color:#005a54}
+.fsupply .fb-action:disabled{opacity:.55}
+.fsupply .fh-fields input{margin-top:1cqw}
+.fsupply .fo-options button{font-size:3.3cqw}
+.fsupply button.fh-link{border:0;background:white;font:inherit;min-height:44px}
+.fsupply .fo-track{margin-top:1cqw}
+.fsupply .fm-nav button{text-align:left;line-height:1.15}

@@ -35,7 +35,7 @@ if(typeof module!=='undefined')module.exports={fudiTrust,fudiEconomics}
 const FudiQuestions=(()=>{
  function mount(report,mx,label){
   const root=document.getElementById('questionsFeed')
-  const {ranking:rank,growth:g,menu:m,cost:c,stock:s}=report.insights||{}
+  const {ranking:rank,growth:g,menu:m,cost:c,stock:s,restock:stock}=report.insights||{}
   const fmt=n=>n.toLocaleString('es-MX')
   const date=d=>label(d).replaceAll(' de ',' ').replaceAll('.','')
   const period=m?date(m.start)+' al '+date(m.end):'Últimos 28 días cerrados'
@@ -73,7 +73,7 @@ const FudiQuestions=(()=>{
   }
   title('Así va tu negocio',label(report.target,{dateStyle:'long'})+' · Toca cada tarjeta para ver más')
   const yesterday=day(report.target,-1)
-  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['productos',rank?.end,yesterday],['análisis de menú',report.insights?.mix?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target]].filter(([,d,expected])=>d!==expected)
+  const pending=[['ventas',g?.now.end,yesterday],['costos de producto',report.insights?.margin?.end,yesterday],['productos',rank?.end,yesterday],['análisis de menú',report.insights?.mix?.end,yesterday],['menú y horarios',m?.end,yesterday],['compras',c?.end,yesterday],['inventario',s?.day,report.target],['compras sugeridas',stock?.day,report.target]].filter(([,d,expected])=>d!==expected)
   if(pending.length)add(root,'p','fq-period','Pendiente de actualizar · '+pending.map(([k,d])=>k+(d?' ('+date(d)+')':'')).join(', '))
   if(pending.length){
    const sheet=document.getElementById('sheet')
@@ -85,7 +85,7 @@ const FudiQuestions=(()=>{
      const response=await fetch('/api/inventory?action=intelligence&view=home',{cache:'no-store'})
      if(!response.ok)return
      const fresh=await response.json()
-     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.ranking?.end,r.insights?.mix?.end,r.insights?.cost?.end,r.insights?.stock?.day].join('|')
+     const cuts=r=>[r.target,r.model,r.insights?.growth?.now.end,r.insights?.margin?.end,r.insights?.menu?.end,r.insights?.ranking?.end,r.insights?.mix?.end,r.insights?.cost?.end,r.insights?.stock?.day,r.insights?.restock?.day].join('|')
      if(!sheet.open&&!document.hidden&&cuts(fresh)!==cuts(report))location.reload()
     }catch{/* Keep the dated report while offline. */}
    }
@@ -318,10 +318,7 @@ const FudiQuestions=(()=>{
   renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name})
   renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name})
   renderFudiTicket(g,rank,{card,add,mx,fmt,name,root,comparison,yesterday,economics:g&&fudiEconomics(g)})
-  const stock='¿Qué reviso antes de comprar?'
-  if(s)card(stock,s.count?name(s.name):'Sin negativos',(s.count?'Poster marca '+fmt(s.qty)+' '+s.unit:'Saldo registrado')+'\n'+date(s.day)+' · '+new Date(s.updated).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',timeZone:'America/Mexico_City'}),
-   'Poster · '+s.count+' saldos negativos. Se prioriza el saldo más bajo en kilos. Confirma existencias físicas y recepciones antes de pedir.')
-  else card(stock)
+  renderFudiStock(stock,{card,add,mx,fmt,name,date,day,yesterday,orders,g,s})
  }
  return {mount}
 })()

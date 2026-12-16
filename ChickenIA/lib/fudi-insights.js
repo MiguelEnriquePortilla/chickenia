@@ -41,7 +41,7 @@ function validate({day,kind,result:r},date){
     if(!x||!label(x.id)||!x.id||seen.has(x.id)||!label(x.name)||!x.name.trim()||!label(x.unit))return false;
     seen.add(x.id);
     return finite(x.qty)&&finite(x.cost)&&x.cost>=0&&[0,15,30,60,90].includes(x.idle)&&
-     ['week','out','inbound','close','sent','bought','price','physical'].every(k=>x[k]===null||finite(x[k]))&&
+     ['three','six','week','out','inbound','close','sent','bought','price','physical'].every(k=>x[k]===null||finite(x[k]))&&
      (x.counted===null?x.physical===null:finite(x.physical)&&typeof x.counted==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.counted)&&x.counted<=day);
    });
  }
