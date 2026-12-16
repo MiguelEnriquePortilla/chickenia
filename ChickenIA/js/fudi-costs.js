@@ -129,7 +129,7 @@ function renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name}){
     return input
    }
    const max=item.unit==='p'?Math.min(Math.floor(item.qty),Math.ceil(item.qty/10)):Math.floor(item.qty*10)/100
-   const control=mode===0?slider(n=>'Descuento del proveedor · '+n+'%',20,3,0.5):
+   const control=mode===0?slider(n=>'Descuento del proveedor · '+n+'%',20,3,0.01):
     mode===1?slider(n=>'Evitar desperdiciar '+fmt(n)+' '+(item.unit==='p'?'pzas':item.unit)+' por semana',max,Math.floor(max*.1),item.unit==='p'?1:0.01):
     slider(n=>'Subir '+money(n)+' por paquete',30,5,0.5)
    const loss=mode===2?slider(n=>'Si vendo '+n+'% menos paquetes',100,0):null
@@ -138,7 +138,7 @@ function renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name}){
    function update(){
     const result=costTrial(item,mode,+control.value,dish,loss?+loss.value:0)
     output.replaceChildren()
-    hero(output,mode===2?'Cambio en ventas semanales':'Ahorro semanal posible',change(mode===2?result:-result),
+    hero(output,mode===2?'Cambio en ventas semanales':'Gasto semanal estimado frente al actual',change(mode===2?result:-result),
      change((mode===2?result:-result)*30/7)+' en 30 días al mismo ritmo')
     if(mode===2){
      if(chicken){

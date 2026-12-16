@@ -160,3 +160,9 @@
 .fc .fb-row b{text-align:right}
 .fc .fb-field input{width:100%;padding:0}
 .fc .fb-sum strong{font-size:6cqw}
+#questionsFeed .fb button.fb-choice{display:block;height:auto;white-space:normal;box-sizing:border-box}
+#questionsFeed .fb .fb-choice small{display:block;margin:1cqw 0}
+#questionsFeed .fc .fb-choice .fb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+#questionsFeed .fc .fb-choice .fb-row span{overflow-wrap:normal}
+#questionsFeed .fc .fm-nav button[aria-pressed=true]{background:#00f3dd;color:#05253b}
+#questionsFeed .fc .fo-options button{justify-content:center}
