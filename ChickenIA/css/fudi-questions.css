@@ -115,3 +115,17 @@
 .fm .fm-family summary small{color:#d1ecee;opacity:1}
 .fm .fm-item summary small{color:#23485a;opacity:1}
 .fm .fm-nav button{justify-content:flex-start}
+.fo>p:first-child,.fo-note,.fo-line span{font-size:3.56cqw;color:#62412c;line-height:1.4}
+.fo select{display:block;width:100%;background:white;color:#05253b;border:1px solid #d89f72;border-radius:3cqw;font:700 max(16px,3.7cqw) system-ui;padding:2cqw;min-height:44px;margin:2cqw 0}
+.fo-body{background:#fffaf4;border-radius:4cqw;padding:3.6cqw}
+.fo-body h3{font-size:4.6cqw;line-height:1.14;letter-spacing:-.03em;margin:0 0 2cqw}
+.fo-body p{margin:2cqw 0 0}
+.fo-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1cqw 2cqw;align-items:center;margin:2.6cqw 0;font-size:3.85cqw;overflow-wrap:anywhere}
+.fo-line strong{color:#00645e}
+.fo-line span,.fo-track{grid-column:1/-1}
+.fo-track{height:1.7cqw;background:#f3e4d7;border-radius:2cqw}
+.fo-track i{display:block;background:#007f7c;height:100%;border-radius:inherit}
+.fo-options{display:flex;gap:1cqw;margin:2cqw 0}
+.fo-options button{flex:1;min-height:44px;font:700 3.6cqw system-ui;border-radius:3cqw;border:1px solid #b89a83;background:white;color:#05253b;cursor:pointer}
+.fo-options button[aria-pressed=true],.fo-body blockquote{background:#05253b;color:#fff}
+.fo-body blockquote{margin:2cqw 0;padding:4cqw;border-radius:3cqw;font-size:5cqw;font-weight:740;line-height:1.2}

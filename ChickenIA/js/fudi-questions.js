@@ -241,7 +241,7 @@ const FudiQuestions=(()=>{
    add(result,'p','fe-note','Para confirmar la ganancia neta hay que conciliar también nómina, renta, comisiones, impuestos y demás gastos de ambos periodos.')
   }else{card(growth);card(profit)}
   title('Lo que pide tu gente',period+' · Poster')
-  const menuQs=['¿Qué vendo más?','¿Qué hago con lo que vendo menos?','¿Qué se compra junto?','¿Qué paquete probaría Fudi?']
+  const menuQs=['¿Qué vendo más?','¿Qué hago con lo que vendo menos?','¿Qué me conviene ofrecer con cada pedido?','¿Qué paquete probaría Fudi?']
   if(rank?.units?.length){
    const lead=rank.units[0],leader=rank.sales[0]
    const board=card(menuQs[0],name(lead.name),fmt(lead.n)+' unidades vendidas',date(rank.start)+' al '+date(rank.end)+' · Poster')
@@ -310,8 +310,7 @@ const FudiQuestions=(()=>{
   else card(menuQs[0])
   renderMenuActions(report.insights?.mix,menuQs[1],{card,add,mx,name,date,fmt,day})
   if(m){
-   card(menuQs[2],name(m.focus),m.pair?'Con '+name(m.pair)+' en '+fmt(m.both)+' de '+fmt(m.base)+' pedidos':'Sin acompañante registrado',
-    'Se cuentan tickets distintos con el paquete. '+(m.pair?'En '+pct(m.both/m.base)+' también aparece '+name(m.pair)+'.':''))
+   renderFudiOffers(m,menuQs[2],{card,add,mx,name,fmt,date,yesterday})
    card(menuQs[3],name(m.focus),mx(m.cents/100)+' en ventas'+(m.pair?'\nPrueba ofrecer '+name(m.pair):''),
     'Es el paquete identificado con más ventas en pesos. Antes de ofrecer un descuento, revisa el costo de ambos productos. La venta por sí sola no indica la ganancia.')
    add(root,'p','fq-period',fmt(m.tickets)+' tickets de venta · '+fmt(m.review)+' fuera del análisis')

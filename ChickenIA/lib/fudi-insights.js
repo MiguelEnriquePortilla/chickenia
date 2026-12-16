@@ -39,6 +39,12 @@ function validate({day,kind,result:r},date){
    (r.matched?!!w&&label(w.name)&&label(w.unit)&&finite(w.before)&&w.before>0&&finite(w.after)&&w.after>0:w===null);
  }
  const end=offset(day,-1);
+ if(kind==='menu'&&r.offers!==undefined){
+  if(!Array.isArray(r.offers)||r.offers.length>10||!r.offers.every(p=>p&&label(p.name)&&p.name.trim()&&
+   natural(p.base)&&p.base>=100&&p.base<=r.tickets-100&&Array.isArray(p.sides)&&p.sides.length&&
+   p.sides.every(x=>x&&label(x.name)&&x.name.trim()&&natural(x.both)&&x.both>0&&x.both<=p.base&&
+    natural(x.other)&&x.other<=r.tickets-p.base&&natural(x.paid)&&x.paid>0)))return false;
+ }
  return kind==='menu'&&r.end===end&&r.start===offset(day,-28)&&
  ['top','low','focus','leader','pair'].every(k=>label(r[k]))&&
  ['tickets','review','units','least','leaderCents','cents','base','both','peak','peakOrders','slot','orders'].every(k=>natural(r[k]))&&
@@ -55,7 +61,7 @@ async function save(req,res,key,sql){
  const db=sql();
  await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_insights (kind text PRIMARY KEY, day date NOT NULL, result jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())',[]);
  if(data.kind==='check'){
-  const [row]=await db("SELECT result->>'end' AS last,result->>'start' AS first FROM chickenia_fudi_insights WHERE kind='menu' AND EXISTS (SELECT 1 FROM chickenia_fudi_insights m WHERE m.kind='mix' AND m.day=chickenia_fudi_insights.day)",[]);
+  const [row]=await db("SELECT result->>'end' AS last,result->>'start' AS first FROM chickenia_fudi_insights WHERE kind='menu' AND result->'offers' IS NOT NULL AND EXISTS (SELECT 1 FROM chickenia_fudi_insights m WHERE m.kind='mix' AND m.day=chickenia_fudi_insights.day)",[]);
   return res.status(200).json({start:row?.first||null,end:row?.last||null});
  }
  await db('INSERT INTO chickenia_fudi_insights(kind,day,result) VALUES ($1,$2,$3::jsonb) ON CONFLICT(kind) DO UPDATE SET day=excluded.day,result=excluded.result,updated=now() WHERE chickenia_fudi_insights.day<=excluded.day',[data.kind,data.day,JSON.stringify(data.result)]);
