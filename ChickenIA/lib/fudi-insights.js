@@ -34,6 +34,17 @@ function validate({day,kind,result:r},date){
  }
  if(kind==='margin')return r.end===offset(day,-1)&&[r.now,r.before].every(p=>p&&label(p.name)&&p.sales>0&&
   ['sales','items','cost','missing','productSales','productCost'].every(k=>natural(p[k]))&&p.productSales<=p.items&&p.productCost<=p.cost);
+ if(kind==='restock'){
+  const seen=new Set();
+  return r.end===offset(day,-1)&&['moves','counts','buys'].every(k=>typeof r[k]==='boolean')&&
+   Array.isArray(r.rows)&&r.rows.length>0&&r.rows.length<=400&&r.rows.every(x=>{
+    if(!x||!label(x.id)||!x.id||seen.has(x.id)||!label(x.name)||!x.name.trim()||!label(x.unit))return false;
+    seen.add(x.id);
+    return finite(x.qty)&&finite(x.cost)&&x.cost>=0&&[0,15,30,60,90].includes(x.idle)&&
+     ['week','out','inbound','close','sent','bought','price','physical'].every(k=>x[k]===null||finite(x[k]))&&
+     (x.counted===null?x.physical===null:finite(x.physical)&&typeof x.counted==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.counted)&&x.counted<=day);
+   });
+ }
  if(kind==='stock')return natural(r.count)&&label(r.name)&&finite(r.qty)&&label(r.unit)&&(r.count?r.qty<0:r.qty===0);
  if(kind==='cost'){
   const w=r.winner;
@@ -82,7 +93,7 @@ async function save(req,res,key,sql){
  let data;
  try{
   const {insights,signature}=req.body;
-  if(typeof insights!=='string'||insights.length>32768||!crypto.verify(null,Buffer.from('insights:'+insights),key,Buffer.from(signature,'base64')))throw Error();
+  if(typeof insights!=='string'||insights.length>160000||!crypto.verify(null,Buffer.from('insights:'+insights),key,Buffer.from(signature,'base64')))throw Error();
   data=JSON.parse(insights);
   if(!validate(data,today(new Date())))throw Error();
  }catch{return res.status(403).json({error:'Invalid insight'});}
@@ -114,7 +125,7 @@ async function load(current){
  try{
   const db=require('@neondatabase/serverless').neon(process.env.DATABASE_URL);
   for(const {kind,day,result:data,updated} of await db('SELECT kind,day::text,result,updated FROM chickenia_fudi_insights',[])){
-   if(['menu','stock','cost','margin','ranking','mix'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
+   if(['menu','stock','restock','cost','margin','ranking','mix'].includes(kind)&&(validate({day,kind,result:data},day)||(kind==='menu'&&data.end===offset(day.slice(0,8)+'01',-1)&&data.start===data.end.slice(0,8)+'01')))result[kind]={...data,day,updated};
   }
  }catch{console.warn('Fudi aggregates unavailable');}
  return result;
