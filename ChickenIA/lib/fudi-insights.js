@@ -24,6 +24,8 @@ function validate({day,kind,result:r},date){
  }
  if(kind==='ranking'){
   const list=(xs,ok,max=5)=>Array.isArray(xs)&&xs.length<=max&&xs.every(x=>x&&label(x.name)&&x.name.trim()&&ok(x));
+  if(r.breakdown!==undefined&&(!list(r.breakdown,x=>natural(x.paid)&&natural(x.old)&&label(x.cat),300)||
+   r.breakdown.reduce((n,x)=>n+x.paid,0)!==r.items||r.breakdown.reduce((n,x)=>n+x.old,0)!==r.previousItems))return false;
   return r.end===offset(day,-1)&&r.start===offset(day,-28)&&r.previous===offset(day,-56)&&
    natural(r.total)&&r.total>0&&natural(r.items)&&r.items>0&&natural(r.previousItems)&&r.previousItems>0&&
    list(r.units,x=>natural(x.n)&&x.n>0)&&list(r.sales,x=>natural(x.n)&&x.n>0)&&

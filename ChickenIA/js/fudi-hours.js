@@ -42,6 +42,11 @@ function renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name}){
  const box=card(q,dip?days[dip.i]:range(peak.h),dip?range(dip.h)+'\n'+fmt(dip.n)+' cierres en 4 semanas':'Hora con más cierres',period+' · Hora de cierre en Poster')
  box.classList.add('fb','fo','fh')
  const nav=add(box,'div','fm-nav'),body=add(box,'div','fo-body')
+ let campaign=null
+ box.addEventListener('ticket-campaign',e=>{
+  campaign=e.detail
+  go(4)
+ })
  let tab=0,metric=0,product=m.focus,draft=''
  const model={start:19,end:21,nights:8,orders:5,ticket:avg==null?'':+avg.toFixed(2),shift:0,food:'',labor:'',power:'',waste:''}
  const values=()=>Object.fromEntries(Object.entries(model).map(([k,v])=>[k,v===''?null:Number(v)]))
@@ -50,7 +55,7 @@ function renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name}){
  function button(parent,title,fn,cls=''){
   const b=add(parent,'button',cls,title);b.type='button';b.onclick=fn;return b
  }
- function go(i){tab=i;draw();nav.scrollIntoView({block:'start'})}
+ function go(i){if(i!==4)campaign=null;tab=i;draw();nav.scrollIntoView({block:'start'})}
  const tabs=['Mis horarios','Horas flojas','Fudi Radar','Abrir más tiempo','Plan de Fudi'].map((t,i)=>button(nav,t,()=>go(i)))
  const action=(t,i)=>button(body,t,()=>go(i),'fb-action')
  function link(title,url){
@@ -153,6 +158,21 @@ function renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name}){
   update()
  }
  function plan(){
+  if(campaign){
+   add(body,'h3','','Campaña · '+campaign.when)
+   note('Borrador privado. Confirma disponibilidad y fechas antes de compartir.')
+   const area=add(body,'textarea','')
+   area.setAttribute('aria-label','Campaña de ticket promedio')
+   area.rows=11
+   area.value=campaign.text||('Chicken Chicanito · '+campaign.when+'\nMeta por pedido: '+campaign.goal+'\n\nTexto para clientes\n¿Hoy toca '+name(m.focus)+'? Pregunta por las guarniciones para compartir. ¡Te esperamos en Chicanito!\n\nEn caja · Ofrecer una opción por pedido compatible. Medir pedidos, gasto promedio y costo extra durante cuatro semanas.')
+   area.oninput=()=>{campaign.text=area.value}
+   const save=add(body,'a','fh-link','Guardar borrador (.txt)')
+   save.download='Chicanito-ticket-'+m.end+'.txt'
+   save.href='#'
+   save.onclick=()=>{save.href='data:text/plain;charset=utf-8,'+encodeURIComponent(area.value)}
+   button(body,'Volver al plan de horarios',()=>{campaign=null;go(4)},'fb-action')
+   return
+  }
   const v=values(),r=lateTrial(v)
   const weak=dip&&v.start===dip.h&&v.end===dip.h+1
   add(body,'h3','',weak?'Prueba de los '+days[dip.i].toLowerCase():'Prueba de horario extendido')

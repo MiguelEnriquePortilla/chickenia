@@ -58,6 +58,7 @@ const FudiQuestions=(()=>{
   }
   function card(q,a,sub,detail){
    const panel=add(root,'details','fq fq-'+i%4)
+   panel.dataset.question=String(i+1)
    const summary=add(panel,'summary','fq-face')
    add(summary,'span','fq-question',q)
    add(summary,'strong','fq-value'+((a||'').length>15?' long':''),a??'Sin corte')
@@ -172,17 +173,16 @@ const FudiQuestions=(()=>{
    }
    add(panel,'p','ft-note','Usamos pronósticos anticipados del modelo actual. Al completar cada periodo, dividimos las diferencias en pesos, sin compensar unas con otras, entre las ventas reales.')
   }
-  const growth='¿Estoy creciendo?',profit='¿Estoy vendiendo más o también estoy ganando más?',fewer='¿Vendí más con menos pedidos?'
-  let comparison,change
+  const growth='¿Estoy creciendo?',profit='¿Estoy vendiendo más o también estoy ganando más?'
+  let comparison
   if(g){
    const {before:b,now:n}=g
    const margin=report.insights.margin
-   const {sales:gap,orders:delta,volume,spend,opportunities,valid,flagged,gross}=fudiEconomics(g,margin)
+   const {sales:gap,volume,spend,opportunities,valid,flagged,gross}=fudiEconomics(g,margin)
    const cash=c=>mx(c/100,2)
    const signed=c=>(c<0?'−':c>0?'+':'')+cash(Math.abs(c))
    const ratio=gap/b.cents
    comparison=date(n.start)+' al '+date(n.end)+' contra '+date(b.start)+' al '+date(b.end)+' · Poster'
-   change=delta?fmt(Math.abs(delta))+' pedidos '+dir(delta):'Mismos pedidos'
    const stats=card(growth,gap?mx(Math.abs(gap)/100)+' '+dir(gap):'Sin cambio',
     (ratio?pct(ratio)+' '+dir(ratio)+' en ventas':'Misma venta')+'\n'+mx(n.cents/100)+' en 28 días',comparison)
    stats.classList.add('fe')
@@ -317,9 +317,7 @@ const FudiQuestions=(()=>{
   title('Lo que conviene revisar','Compras, horarios e inventario')
   renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name})
   renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name})
-  if(g)card(fewer,(g.now.cents>g.before.cents&&g.now.orders<g.before.orders?'Sí':'No')+' · '+change,
-    fmt(g.now.orders)+' pedidos en 28 días\nHasta el '+date(g.now.end),'Antes hubo '+fmt(g.before.orders)+' pedidos. '+comparison)
-  else card(fewer)
+  renderFudiTicket(g,rank,{card,add,mx,fmt,name,root,comparison,yesterday,economics:g&&fudiEconomics(g)})
   const stock='¿Qué reviso antes de comprar?'
   if(s)card(stock,s.count?name(s.name):'Sin negativos',(s.count?'Poster marca '+fmt(s.qty)+' '+s.unit:'Saldo registrado')+'\n'+date(s.day)+' · '+new Date(s.updated).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',timeZone:'America/Mexico_City'}),
    'Poster · '+s.count+' saldos negativos. Se prioriza el saldo más bajo en kilos. Confirma existencias físicas y recepciones antes de pedir.')
