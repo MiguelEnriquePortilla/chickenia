@@ -9,11 +9,13 @@ function ticketMix(g,r){
  }
  return {products,groups,gap:Math.abs(r.items-g.now.cents)+Math.abs(r.previousItems-g.before.cents)}
 }
-function ticketTrial(n,extra,cost){
+function ticketTrial(n,extra,cost,recovery=null){
  const cents=x=>/^\d{1,5}([.,]\d{1,2})?$/.test(x)?Math.round(Number(String(x).replace(',','.'))*100):null
  const e=cents(extra),c=cents(cost)
  if(e==null||cost!==''&&c==null||!n.orders)return null
- return {goal:n.cents/n.orders+e,sales:n.orders*e,left:c==null?null:n.orders*(e-c)}
+ const exact=recovery>0&&Math.round(recovery/n.orders)===e
+ const sales=exact?recovery:n.orders*e
+ return {goal:(n.cents+sales)/n.orders,sales,left:c==null?null:sales-n.orders*c,exact}
 }
 if(typeof module!=='undefined')module.exports={ticketMix,ticketTrial}
 
@@ -100,7 +102,7 @@ function renderFudiTicket(g,rank,{card,add,mx,fmt,name,root,comparison,yesterday
    if(mix.gap)note('Por conciliar entre productos y cortes de Poster · '+cash(mix.gap)+'.')
   }else if(active===3)simulate()
   else{
-   const t=ticketTrial(scope.now,extra,cost)
+   const t=ticketTrial(scope.now,extra,cost,scope.potential)
    if(!t){note('Revisa los importes del simulador.');button(body,'Ajustar meta',()=>go(3));return}
    title(when()+' · Prueba de cuatro semanas')
    sum(body,'Meta por pedido',cash(t.goal),'Hoy promedias '+cash(avg(scope.now))+' en '+fmt(scope.now.orders)+' pedidos del periodo.')
@@ -134,8 +136,8 @@ function renderFudiTicket(g,rank,{card,add,mx,fmt,name,root,comparison,yesterday
   out.setAttribute('aria-live','polite')
   const next=button(body,'Preparar mi prueba',()=>go(4))
   function update(){
-   const n=scope.now,t=ticketTrial(n,extra,cost)
-   base.textContent=fmt(n.orders)+' pedidos · '+cash(avg(n))+' en promedio · 4 semanas'
+   const n=scope.now,t=ticketTrial(n,extra,cost,scope.potential)
+   base.textContent=fmt(n.orders)+' pedidos · '+cash(avg(n))+' en promedio · 4 semanas'+(t?.exact?' · Recuperación calculada con el promedio anterior sin redondear.':'')
    out.replaceChildren();next.disabled=!t
    if(!t){add(out,'p','','Usa importes positivos o cero, con hasta dos decimales.');return}
    sum(out,'Nuevo promedio · '+cash(t.goal),sign(t.sales),'en ventas con los mismos pedidos. '+(t.left==null?'Falta el costo para estimar cuánto queda.':'Después del costo extra quedarían '+sign(t.left)+'.'))

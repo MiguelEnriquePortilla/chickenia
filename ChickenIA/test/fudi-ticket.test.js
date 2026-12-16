@@ -4,7 +4,9 @@ const {ticketTrial,ticketMix}=require('../js/fudi-ticket')
 const {validate}=require('../lib/fudi-insights')
 test('simulate cents across the selected orders without assuming zero costs',()=>{
  const n={orders:10,cents:150000}
- assert.deepEqual(ticketTrial(n,'5,25',''),{goal:15525,sales:5250,left:null})
+ assert.deepEqual(ticketTrial(n,'5,25',''),{goal:15525,sales:5250,left:null,exact:false})
+ assert.equal(ticketTrial(n,'5.25','2',5252).left,3252)
+ assert.equal(ticketTrial(n,'6','2',5252).sales,6000)
  assert.equal(ticketTrial(n,'5.25','2').left,3250)
  assert.equal(ticketTrial(n,'5','7').left,-2000)
  for(const bad of ['','-5','5.123','e'])assert.equal(ticketTrial(n,bad,''),null)
