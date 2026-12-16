@@ -197,3 +197,23 @@
 .fsupply button.fh-link{border:0;background:white;font:inherit;min-height:44px}
 .fsupply .fo-track{margin-top:1cqw}
 .fsupply .fm-nav button{text-align:left;line-height:1.15}
+
+.fsupply .fs-total{display:flex;align-items:center;justify-content:space-between;gap:2cqw;background:linear-gradient(115deg,#04253a,#064449);border-radius:4cqw;padding:3.4cqw;color:white}
+.fs-total small,.fs-total strong{display:block}
+.fs-total small{font:550 3.35cqw/1.35 system-ui}
+.fs-total strong{color:#79ffed;font:800 6cqw/1.35 system-ui;letter-spacing:-.05em}
+.fs-donut{flex:none;display:grid;place-items:center;width:17cqw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#053545 55%,transparent 57%),conic-gradient(#36efda var(--share),#356070 0);font-size:4.6cqw}
+.fsupply .fs-tip{font-size:3.8cqw;line-height:1.3;color:#074951;padding:2.6cqw;background:#def9f5;border-radius:3cqw}
+.fsupply summary{cursor:pointer;min-height:44px;align-content:center}
+.fsupply .fs-fold,.fsupply .fs-item{border-bottom:1px solid #dce8ec;padding:1.3cqw 0}
+.fsupply .fs-fold>summary{font-size:3.85cqw;font-weight:700}
+.fsupply .fs-fold>summary b{float:right;color:#05776c}
+.fsupply .fs-item>summary{list-style:none}
+.fsupply .fs-item>summary::-webkit-details-marker{display:none}
+.fsupply .fs-item .fb-row{margin:0 0 1.6cqw;font-size:3.8cqw}
+.fsupply .fs-item .fo-track{background:#e8f0f3;height:2cqw}
+.fsupply .fs-item .fo-track i{background:#7096aa}
+.fsupply .fs-item .fo-track .fs-lead{background:#00877d}
+.fsupply .fs-find{box-sizing:border-box;width:100%;margin-top:2cqw;border-radius:3cqw;border:1px solid #9db5bf;background:white;color:#04253a;padding:2.6cqw;font-size:16px}
+.fsupply .fs-fold .fb-choice{font-size:3.8cqw}
+.fsupply .fs-fold[open]{padding-bottom:3cqw}

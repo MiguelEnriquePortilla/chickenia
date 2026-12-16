@@ -37,3 +37,17 @@ test('Forecast today only, account for delivery, on-order stock and whole pieces
  assert.equal(purchasePlan({...params,qty:0}).short,true)
  for(const qty of [-2,NaN,null])assert.equal(purchasePlan({...params,qty}),null)
 })
+
+const {stockTask,stockDistribution}=require('../js/fudi-stock')
+test('One primary task per excluded item, including empty histories',()=>{
+ assert.equal(stockTask(stockCheck(x)),null)
+ for(const [fields,key] of [[{qty:-2},'negative'],[{id:'84'},'units'],[{six:null},'data'],[{three:0},'irregular'],[{qty:250},'excess'],[{six:0,sent:2},'transfer'],[{six:0,bought:3},'purchase'],[{six:0,qty:0},'history'],[{name:'NO USAR'},'duplicate']])
+  assert.equal(stockTask(stockCheck({...x,...fields})),key)
+})
+test('Aging thresholds are cumulative, priced amounts exclude missing costs',()=>{
+ const rows=[{idleDays:15,value:90},{idleDays:30,value:40},{idleDays:60,value:0},{idleDays:60,value:10},{idleDays:90,value:50}]
+ const d=stockDistribution(rows,30)
+ assert.deepEqual([d.list.length,d.total,d.share,d.missing],[4,100,90,1])
+ assert.equal(stockDistribution(rows,90).total,50)
+ assert.equal(stockDistribution([],15).share,0)
+})
