@@ -315,12 +315,7 @@ const FudiQuestions=(()=>{
    add(root,'p','fq-period',fmt(m.tickets)+' tickets de venta · '+fmt(m.review)+' fuera del análisis')
   }else menuQs.slice(2).forEach(q=>card(q))
   title('Lo que conviene revisar','Compras, horarios e inventario')
-  const cost='¿Qué insumo subió más?',w=c?.winner
-  if(w){
-   const rate=w.after/w.before-1,unit=w.unit==='p'?'pieza':w.unit
-   card(cost,rate>0?name(w.name):'Ninguno',(rate>0?pct(rate)+' más por '+unit:'Sin aumentos')+'\n'+date(day(c.end,-6))+' al '+date(c.end),
-   'Poster · '+c.matched+' insumos comprados en ambas semanas. '+name(w.name)+' pasó de '+mx(w.before,2)+' por '+unit+' ('+date(c.start)+' al '+date(day(c.start,6))+') a '+mx(w.after,2)+'. Se divide el gasto entre la cantidad comprada.')
-  }else card(cost,undefined,c?'Sin compras comparables al '+date(c.end):'')
+  renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name})
   const timing='¿Qué hora podría aprovechar?'
   if(m)card(timing,hour(m.slot)+' a '+hour(m.slot+1),fmt(m.orders)+' tickets cerrados\n'+period,
     'La hora más fuerte comenzó a las '+hour(m.peak)+' con '+fmt(m.peakOrders)+' cierres. Prueba ofrecer un extra y mide el resultado. Poster registra aquí la hora de cierre del ticket.')

@@ -146,3 +146,17 @@
 .fb-sum span{display:block;font-size:3.5cqw}
 .fb-sum strong{display:block;color:#68fff0;font-size:6.4cqw;line-height:1.1;letter-spacing:-.04em;margin:1.5cqw 0}
 .fb .fo-options button{padding:0 1cqw}
+.fc>p:first-child{color:#c1e8ef}
+.fc .fo-body{color:#032338;background:#f5fbfb}
+.fc .fo-note{color:#375261}
+.fc .fb-choice{border-color:#c1dadd}
+.fc .fo-track{margin:1cqw 0;background:#d6e7e9}
+.fc .fo-track:first-of-type i,.fc .fb-choice .fb-row+.fo-track i,.fc .fb-choice small+.fo-track i{background:#83a9b3}
+.fc .fb-choice .fo-track+.fo-track i{background:#007f7c}
+.fc .fm-nav button{font-size:3.55cqw;line-height:1.1;text-align:left}
+.fc .fm-nav button:before{flex-shrink:0}
+.fc .fo-options button{font-size:3.3cqw}
+.fc .fb-row span{min-width:0;overflow-wrap:anywhere}
+.fc .fb-row b{text-align:right}
+.fc .fb-field input{width:100%;padding:0}
+.fc .fb-sum strong{font-size:6cqw}

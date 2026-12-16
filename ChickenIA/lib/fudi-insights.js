@@ -35,6 +35,15 @@ function validate({day,kind,result:r},date){
  if(kind==='stock')return natural(r.count)&&label(r.name)&&finite(r.qty)&&label(r.unit)&&(r.count?r.qty<0:r.qty===0);
  if(kind==='cost'){
   const w=r.winner;
+  if(r.rows!==undefined){
+   const purchase=x=>x&&label(x.name)&&label(x.unit)&&label(x.id)&&
+    ['old','prior','paid','qty'].every(k=>finite(x[k])&&x[k]>=0);
+   if(!natural(r.skipped)||!Array.isArray(r.rows)||r.rows.length!==r.matched||
+    !r.rows.every(x=>purchase(x)&&Math.min(x.old,x.prior,x.paid,x.qty)>0)||
+    !Array.isArray(r.poultry)||!r.poultry.every(x=>purchase(x)&&x.unit==='p'&&['84','267','268'].includes(x.id))||
+    !Array.isArray(r.dishes)||!r.dishes.every(d=>d&&label(d.name)&&['267','268'].includes(d.kind)&&
+     natural(d.units)&&d.units>0&&natural(d.cents)&&d.cents>0&&natural(d.pieces)&&d.pieces>0&&d.pieces<=12))return false;
+  }
   return r.start===offset(day,-14)&&r.end===offset(day,-1)&&natural(r.matched)&&
    (r.matched?!!w&&label(w.name)&&label(w.unit)&&finite(w.before)&&w.before>0&&finite(w.after)&&w.after>0:w===null);
  }
