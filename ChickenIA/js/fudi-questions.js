@@ -316,10 +316,7 @@ const FudiQuestions=(()=>{
   }else menuQs.slice(2).forEach(q=>card(q))
   title('Lo que conviene revisar','Compras, horarios e inventario')
   renderFudiCosts(c,{card,add,mx,fmt,date,day,yesterday,name})
-  const timing='¿Qué hora podría aprovechar?'
-  if(m)card(timing,hour(m.slot)+' a '+hour(m.slot+1),fmt(m.orders)+' tickets cerrados\n'+period,
-    'La hora más fuerte comenzó a las '+hour(m.peak)+' con '+fmt(m.peakOrders)+' cierres. Prueba ofrecer un extra y mide el resultado. Poster registra aquí la hora de cierre del ticket.')
-  else card(timing)
+  renderFudiHours(m,{card,add,mx,fmt,date,period,yesterday,hour,name})
   if(g)card(fewer,(g.now.cents>g.before.cents&&g.now.orders<g.before.orders?'Sí':'No')+' · '+change,
     fmt(g.now.orders)+' pedidos en 28 días\nHasta el '+date(g.now.end),'Antes hubo '+fmt(g.before.orders)+' pedidos. '+comparison)
   else card(fewer)

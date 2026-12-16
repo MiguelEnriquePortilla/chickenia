@@ -166,3 +166,22 @@
 #questionsFeed .fc .fb-choice .fb-row span{overflow-wrap:normal}
 #questionsFeed .fc .fm-nav button[aria-pressed=true]{background:#00f3dd;color:#05253b}
 #questionsFeed .fc .fo-options button{justify-content:center}
+.fh>p:first-child,.fh .fo-note{color:#385669}
+.fh .fo-body{background:#fff;color:#032338}
+.fh .fm-nav button:last-child{grid-column:1/-1;justify-content:center}
+.fh .fm-nav button{font-size:3.55cqw}
+.fh .fm-nav button:before{flex-shrink:0}
+.fh .fm-nav button:last-child:before{background:#08e4df}
+.fh .fo-options button{justify-content:center}
+.fh-bar{display:grid;grid-template-columns:11cqw 1fr auto;gap:2cqw;font-size:3.6cqw;align-items:center;margin:2.4cqw 0;font-variant-numeric:tabular-nums}
+.fh-bar .fo-track{grid-column:auto;height:2.4cqw;background:#e2eeee}
+.fh-map{width:100%;border-spacing:.45cqw;font-size:3.15cqw;text-align:center;margin:3cqw 0;font-variant-numeric:tabular-nums}
+.fh-map td{height:7.4cqw;border-radius:1.3cqw;font-weight:680}
+.fh-map th{padding:0;font-size:3cqw}
+.fh-mark{outline:2px solid #f97800;outline-offset:-2px}
+.fh .fh-link{display:block;color:#00645e;text-decoration:underline;font-weight:680;margin:2cqw 0;overflow-wrap:anywhere;padding:1.4cqw 0}
+.fh h3:not(:first-child){margin-top:4cqw}
+.fh-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2cqw;align-items:end}
+.fh-fields .fb-field{font-size:3.45cqw;line-height:1.15}
+.fh textarea{box-sizing:border-box;width:100%;padding:2cqw;border:1px solid #67969c;color:#05253b;background:white;font:16px/1.4 system-ui;border-radius:2cqw}
+.fh button[hidden]{display:none}

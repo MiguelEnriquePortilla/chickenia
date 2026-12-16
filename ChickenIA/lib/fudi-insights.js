@@ -48,6 +48,21 @@ function validate({day,kind,result:r},date){
    (r.matched?!!w&&label(w.name)&&label(w.unit)&&finite(w.before)&&w.before>0&&finite(w.after)&&w.after>0:w===null);
  }
  const end=offset(day,-1);
+ if(kind==='menu'&&r.hourly!==undefined){
+  const cells=new Set();
+  let count=0;
+  if(!Array.isArray(r.hourly)||!r.hourly.length)return false;
+  for(const row of r.hourly){
+   if(!Array.isArray(row)||row.length!==4||!row.every(natural))return false;
+   const [d,h,n,v]=row,k=d*24+h;
+   if(d>=28||h>=24||!n||!v||cells.has(k))return false;
+   cells.add(k);count+=n;
+  }
+  if(count!==r.tickets)return false;
+  if(r.news!=null&&(!Array.isArray(r.news)||r.news.length>3||!r.news.every(a=>a&&label(a.title)&&label(a.source)&&
+   typeof a.url==='string'&&a.url.length<=1200&&a.url.startsWith('https://news.google.com/rss/articles/')&&
+   label(a.date)&&a.date<=day&&a.date>=offset(day,-60))))return false;
+ }
  if(kind==='menu'&&r.offers!==undefined){
   const quote=x=>x.quote==null||(natural(x.quote.price)&&x.quote.price>0&&
    (x.quote.cost===null||(natural(x.quote.cost)&&x.quote.cost>0)));
@@ -72,7 +87,7 @@ async function save(req,res,key,sql){
  const db=sql();
  await db('CREATE TABLE IF NOT EXISTS chickenia_fudi_insights (kind text PRIMARY KEY, day date NOT NULL, result jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())',[]);
  if(data.kind==='check'){
-  const [row]=await db("SELECT result->>'end' AS last,result->>'start' AS first FROM chickenia_fudi_insights WHERE kind='menu' AND result->'offers' IS NOT NULL AND (jsonb_array_length(result->'offers')=0 OR result->'offers'->0->'quote'->>'price' IS NOT NULL) AND EXISTS (SELECT 1 FROM chickenia_fudi_insights m WHERE m.kind='mix' AND m.day=chickenia_fudi_insights.day)",[]);
+  const [row]=await db("SELECT result->>'end' AS last,result->>'start' AS first FROM chickenia_fudi_insights WHERE kind='menu' AND result->'hourly' IS NOT NULL AND result->'offers' IS NOT NULL AND (jsonb_array_length(result->'offers')=0 OR result->'offers'->0->'quote'->>'price' IS NOT NULL) AND EXISTS (SELECT 1 FROM chickenia_fudi_insights m WHERE m.kind='mix' AND m.day=chickenia_fudi_insights.day)",[]);
   return res.status(200).json({start:row?.first||null,end:row?.last||null});
  }
  await db('INSERT INTO chickenia_fudi_insights(kind,day,result) VALUES ($1,$2,$3::jsonb) ON CONFLICT(kind) DO UPDATE SET day=excluded.day,result=excluded.result,updated=now() WHERE chickenia_fudi_insights.day<=excluded.day',[data.kind,data.day,JSON.stringify(data.result)]);
