@@ -1,14 +1,23 @@
 'use strict';
+// Los IDs históricos dependen de la posición. Agregar solo al final de cada área.
 const groups=[
  ['Rosticero',[['Pollo rostizado','pollos']]],
  ['Hornos',[['Pollo rostizado adicional','pollos'],['Costilla cocinada','kg']]],
- ['Freidoras',[['Pollo crujiente (Cruji)','pollos'],['Ensalada campesina','kg'],['Salsa verde','kg'],['Papas gajo','kg'],['Ensalada de codo','kg']]],
- ['Cocina',['Arroz blanco','Arroz rojo','Espagueti preparado','Nopales','Puré de papa','Papa cambray','Adobo tradicional','Crema para espagueti','Pasta de codo cocida','Pasta de espagueti cocida','Adobo 3 chiles','Adobo Chipotle','Cebolla fileteada','Ajo preparado','Guajillo cocido','Salsa barbecue','Marinado para rostizado'].map(name=>[name,'kg'])]
+ ['Freidoras',[['Pollo crujiente (Cruji)','pollos'],['Ensalada campesina','kg'],['Salsa verde','kg'],['Papas gajo','kg'],['Ensalada de codo','kg'],['Totopos','kg']]],
+ ['Cocina',['Arroz blanco','Arroz rojo','Espagueti preparado','Nopales','Puré de papa','Papa cambray','Adobo tradicional','Crema para espagueti','Pasta de codo cocida','Pasta de espagueti cocida','Adobo 3 chiles','Adobo Chipotle','Cebolla fileteada','Ajo preparado','Guajillo cocido','Salsa barbecue','Marinado para rostizado','Ensalada de col','Ensalada navideña','Ensalada rusa','Relleno navideño','Salchichas chipotle'].map(name=>[name,'kg'])]
 ];
 const catalog=groups.flatMap(([area,items],g)=>items.map(([name,unit],i)=>({id:`${g}-${i}`,area,name,unit})));
 catalog.push({id:'other-1',area:'Cocina',name:'Otro',unit:'kg',custom:true},{id:'other-2',area:'Cocina',name:'Otro',unit:'kg',custom:true});
 const fields=['previous','initial','additional','closing'];
 const blank=()=>catalog.map(p=>({id:p.id,...(p.custom?{name:'',unit:'kg'}:{}),...Object.fromEntries(fields.map(f=>[f,null]))}));
+// Completar capturas anteriores por ID, sin modificar el registro ni aceptar guardados parciales.
+function readLines(lines){
+ if(!lines)return blank();
+ const byId=new Map(lines.map(row=>[row.id,row]));
+ const result=blank().map(row=>byId.get(row.id)??row);
+ if(byId.size!==lines.length||lines.some(row=>!catalog.some(p=>p.id===row.id)))throw Error('Lista de productos inválida.');
+ return result;
+}
 function validate(lines){
  if(!Array.isArray(lines)||lines.length!==catalog.length||new Set(lines.map(l=>l.id)).size!==catalog.length)throw Error('Lista de productos inválida.');
  const parsed=catalog.map(p=>{
@@ -26,7 +35,7 @@ function service(query){
   await query('CREATE TABLE IF NOT EXISTS production_paper_history(date date NOT NULL,revision integer NOT NULL,data jsonb NOT NULL,actor text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(date,revision))');
  }
  function dateValid(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('Fecha inválida.');}
- async function get(date){dateValid(date);await migrate();const [r]=await query('SELECT revision,data FROM production_paper_days WHERE date=$1::date',[date]);return {date,revision:r?.revision||0,lines:r?.data||blank(),catalog};}
+ async function get(date){dateValid(date);await migrate();const [r]=await query('SELECT revision,data FROM production_paper_days WHERE date=$1::date',[date]);return {date,revision:r?.revision||0,lines:readLines(r?.data),catalog};}
  async function save({date,revision,lines},actor){
   dateValid(date);if(!Number.isSafeInteger(revision)||revision<0)throw Error('Versión inválida.');const parsed=validate(lines);await migrate();
   const rows=await query(`WITH saved AS (
@@ -39,4 +48,4 @@ function service(query){
  }
  return {get,save,migrate};
 }
-module.exports={catalog,fields,blank,validate,service};
+module.exports={catalog,fields,blank,readLines,validate,service};

@@ -10,7 +10,7 @@ function createStore(call,{sheetId,tab,test=false}){
  async function get(date){
   if(!validDate(date))fail('Fecha invalida.');
   const records=(await load()).filter(row=>row.date===date).sort((a,b)=>b.revision-a.revision);
-  return {date,revision:records[0]?.revision||0,lines:records[0]?.lines||paper.blank(),catalog:paper.catalog};
+  return {date,revision:records[0]?.revision||0,lines:paper.readLines(records[0]?.lines),catalog:paper.catalog};
  }
  async function save({date,revision,lines},actor){
   if(!validDate(date)||!Number.isSafeInteger(revision)||revision<0)fail('Fecha o version invalida.');
