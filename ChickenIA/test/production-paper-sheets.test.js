@@ -47,3 +47,28 @@ test('the new production screen only accesses Sheets dates', async () => {
     auth.authenticate = original;
   }
 });
+test('historical captures keep IDs, custom rows, zero and blanks across catalog expansion',async()=>{
+ const date='2026-12-01';
+ const added=['2-5','3-17','3-18','3-19','3-20','3-21'];
+ const lines=paper.blank().filter(row=>!added.includes(row.id));
+ assert.equal(lines.length,27);
+ lines.find(row=>row.id==='3-16').initial=0;
+ Object.assign(lines.find(row=>row.id==='other-1'),{name:'Extra',unit:'piezas',previous:2});
+ const original=JSON.stringify({date,revision:1,lines});
+ const rows=[[date,1,'','','',original]];
+ const store=createStore(async(path,body)=>{
+  if(!body)return {values:rows};
+  rows.push(body.requests[1].appendCells.rows[0].values.map(v=>v.userEnteredValue.stringValue));
+ },{sheetId:1,tab:'Local'});
+ const draft=await store.get(date);
+ assert.deepEqual(draft.lines.filter(row=>!added.includes(row.id)),lines);
+ await assert.rejects(store.save({...draft,lines},'Local'),/Lista de productos/);
+ for(const id of added){
+  const row=draft.lines.find(row=>row.id===id);
+  assert.deepEqual(row,{id,previous:null,initial:null,additional:null,closing:null});
+  Object.assign(row,{previous:0,initial:0.125,closing:0});
+ }
+ await store.save(draft,'Local');
+ assert.deepEqual((await store.get(date)).lines,draft.lines);
+ assert.equal(rows[0][5],original);
+});

@@ -19,9 +19,12 @@ test('name selection creates signed session without password; invalid name and f
  }finally{if(old===undefined)delete process.env.INVENTORY_SESSION_SECRET;else process.env.INVENTORY_SESSION_SECRET=old;}
 });
 test('paper products and units, unrestricted rosticero and invalid amounts',()=>{
- assert.equal(paper.catalog.length,27);assert.equal(paper.catalog.filter(p=>p.area==='Rosticero').length,1);
+ assert.equal(paper.catalog.length,33);assert.equal(paper.catalog.filter(p=>p.area==='Rosticero').length,1);
  assert.equal(paper.catalog.find(p=>p.name==='Costilla cocinada').area,'Hornos');
- assert.ok(paper.catalog.some(p=>p.name==='Adobo Chipotle'));assert.ok(!paper.catalog.some(p=>p.name==='Ensalada de col'));
+ assert.ok(paper.catalog.some(p=>p.name==='Adobo Chipotle'));assert.deepEqual(paper.catalog.filter(p=>/gajo/i.test(p.name)).map(p=>p.id),['2-3']);
+ for(const [id,name] of Object.entries({'2-5':'Totopos','3-17':'Ensalada de col','3-18':'Ensalada navideña','3-19':'Ensalada rusa','3-20':'Relleno navideño','3-21':'Salchichas chipotle'})){
+  assert.deepEqual(paper.catalog.filter(p=>p.name===name),[{id,name,area:id==='2-5'?'Freidoras':'Cocina',unit:'kg'}]);
+ }
  let rows=paper.blank();rows[0].initial=30;rows[0].additional=1;assert.doesNotThrow(()=>paper.validate(rows));
  rows[0].additional=0;assert.doesNotThrow(()=>paper.validate(rows));rows[1].previous=-1;assert.throws(()=>paper.validate(rows));
 });
